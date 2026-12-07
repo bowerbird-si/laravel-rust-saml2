@@ -306,15 +306,18 @@ fn unknown_or_malformed_conditions_are_rejected() {
         "<saml:ProxyRestriction Count=\"-1\"/>",
         "<saml:ProxyRestriction/><saml:ProxyRestriction/>",
         "<saml:ProxyRestriction><saml:Issuer>x</saml:Issuer></saml:ProxyRestriction>",
-        // Stray character data inside <ProxyRestriction>.
+        // Stray character data inside <ProxyRestriction> (including XML-significant U+00A0).
         "<saml:ProxyRestriction>stray proxy text</saml:ProxyRestriction>",
+        "<saml:ProxyRestriction>&#xA0;</saml:ProxyRestriction>",
         "<saml:ProxyRestriction><saml:Audience>https://other.example.com</saml:Audience>stray</saml:ProxyRestriction>",
-        // Foreign element, stray text, or xsi:type inside/on <AudienceRestriction>.
+        // Foreign element, stray text (including U+00A0), or xsi:type inside/on <AudienceRestriction>.
         "<saml:AudienceRestriction><saml:Audience>https://sp.example.com/saml2/metadata</saml:Audience><ext:Extra xmlns:ext=\"urn:example:ext\"/></saml:AudienceRestriction>",
         "<saml:AudienceRestriction><saml:Audience>https://sp.example.com/saml2/metadata</saml:Audience>stray audience text</saml:AudienceRestriction>",
+        "<saml:AudienceRestriction>&#xA0;<saml:Audience>https://sp.example.com/saml2/metadata</saml:Audience></saml:AudienceRestriction>",
         "<saml:AudienceRestriction xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:ext=\"urn:example:ext\" xsi:type=\"ext:CustomAudience\"><saml:Audience>https://sp.example.com/saml2/metadata</saml:Audience></saml:AudienceRestriction>",
-        // Character data inside <Conditions>.
+        // Character data inside <Conditions> (including XML-significant U+00A0).
         "stray text",
+        "&#xA0;",
     ] {
         let xml = signed_response(
             &Assertion {

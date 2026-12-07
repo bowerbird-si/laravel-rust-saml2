@@ -134,9 +134,11 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
   and raw query strings explicitly rather than reading `$_POST`/`$_GET`/`$_SERVER`, and lets
   applications own their HTTP routes, session state, and multi-tenant storage.
 - **Replay cache is yours:** like PHP, the library is stateless. Store each
-  `SamlAssertion::assertion_id` with an atomic insert-if-absent that keeps it until at least
-  `SamlAssertion::replay_cache_until` (`not_on_or_after` plus the clock skew, the verifier's exact
-  cutoff), and reject the login when the ID is already present.
+  `SamlAssertion::assertion_id` with an atomic insert-if-absent that keeps it until at least the
+  returned `SamlAssertion::replay_cache_until` timestamp (which covers the latest eligible bearer
+  confirmation, bounded by `Conditions` and `SessionNotOnOrAfter`, plus the clock skew — do not
+  compute your own cutoff from `not_on_or_after`), and reject the login when the ID is already
+  present.
 
 ## Installation and configuration
 

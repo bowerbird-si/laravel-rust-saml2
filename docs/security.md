@@ -100,12 +100,14 @@ fail closed across XML parsing, canonicalization, signature verification, and cl
 
 1. **Assertion replay cache:** record each verified `SamlAssertion::assertion_id` with an
    atomic insert-if-absent (for example `SET key NX EXAT <t>` in Redis, or a unique-key `INSERT`)
-   that keeps it at least until `SamlAssertion::replay_cache_until`, and reject the login when the
-   ID is already present. `replay_cache_until` is `not_on_or_after` plus the configured clock skew:
-   the exact cutoff the verifier uses (an assertion is accepted only while
-   `now < replay_cache_until`), so an ID expired from the cache at `not_on_or_after` could be
-   replayed during the skew window. A check-then-insert that is not atomic lets two concurrent
-   requests both win.
+   that keeps it at least until the returned `SamlAssertion::replay_cache_until`, and reject the
+   login when the ID is already present. Always use `replay_cache_until` directly rather than
+   computing a deadline from `not_on_or_after`: `replay_cache_until` covers the latest eligible
+   bearer confirmation (bounded by `Conditions` and `SessionNotOnOrAfter`) plus the configured
+   clock skew, so the verifier accepts the assertion only while `now < replay_cache_until`.
+   Expiring an ID earlier (for example at `not_on_or_after` or `not_on_or_after + skew` when an
+   assertion carries multiple bearer confirmations) can allow replay. A check-then-insert that is
+   not atomic lets two concurrent requests both win.
 2. **Request correlation (`InResponseTo`):** store the `AuthnRequestResult::id` in a server-side
    session bound to the browser, pass it to `process_response()`, and use it once.
 3. **Raw query strings for SLO:** pass the unmodified HTTP request query string to

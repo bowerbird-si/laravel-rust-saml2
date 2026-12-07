@@ -2015,7 +2015,7 @@ fn validate_conditions(
         match child.node_type() {
             roxmltree::NodeType::Element => {}
             roxmltree::NodeType::Text => {
-                if child.text().is_some_and(|t| !t.trim().is_empty()) {
+                if child.text().is_some_and(|t| !is_xml_whitespace_only(t)) {
                     return Err(Saml2Error::UnsupportedCondition(
                         "`<saml:Conditions>` must not contain character data".to_owned(),
                     ));
@@ -2102,7 +2102,7 @@ fn validate_audience_restriction(node: Node<'_, '_>, sp_entity_id: &str) -> Resu
                     matched = true;
                 }
             }
-            roxmltree::NodeType::Text if child.text().is_some_and(|t| !t.trim().is_empty()) => {
+            roxmltree::NodeType::Text if child.text().is_some_and(|t| !is_xml_whitespace_only(t)) => {
                 return Err(Saml2Error::UnsupportedCondition(
                     "`<saml:AudienceRestriction>` must not contain character data".to_owned(),
                 ));
@@ -2145,7 +2145,7 @@ fn validate_proxy_restriction(node: Node<'_, '_>) -> Result<()> {
                 }
                 strict_element_text(child, "saml:Audience")?;
             }
-            roxmltree::NodeType::Text if child.text().is_some_and(|t| !t.trim().is_empty()) => {
+            roxmltree::NodeType::Text if child.text().is_some_and(|t| !is_xml_whitespace_only(t)) => {
                 return Err(Saml2Error::UnsupportedCondition(
                     "`<saml:ProxyRestriction>` must not contain character data".to_owned(),
                 ));
@@ -2154,4 +2154,11 @@ fn validate_proxy_restriction(node: Node<'_, '_>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Returns `true` when every character in `text` is one of the four XML 1.0 §2.3 whitespace
+/// characters (`#x20`, `#x9`, `#xD`, `#xA`). Unicode spaces such as `U+00A0` are character data
+/// in XML and return `false`.
+fn is_xml_whitespace_only(text: &str) -> bool {
+    text.bytes().all(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
 }

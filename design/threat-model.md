@@ -371,11 +371,14 @@ validated so mistakes fail closed.
 ## Application responsibilities (out of scope)
 
 1. **Assertion replay cache.** The library is stateless. Record each `SamlAssertion::assertion_id`
-   in a shared store with an atomic insert-if-absent that keeps it at least until
-   `SamlAssertion::replay_cache_until` (`not_on_or_after + clock_skew`, the verifier's exact
-   cutoff: it accepts only while `now < replay_cache_until`), and reject repeats. Expiring the ID
-   at `not_on_or_after` would reopen a replay window as long as the skew; a non-atomic
-   check-then-insert lets concurrent replays through.
+   in a shared store with an atomic insert-if-absent that keeps it at least until the returned
+   `SamlAssertion::replay_cache_until` timestamp, and reject repeats. Always use
+   `replay_cache_until` directly rather than computing a cutoff from `not_on_or_after`: it covers
+   the latest eligible bearer confirmation (bounded by `Conditions` and `SessionNotOnOrAfter`)
+   plus the configured clock skew, so the verifier accepts only while `now < replay_cache_until`.
+   Expiring the ID earlier (during the skew window or while another bearer confirmation remains
+   valid) would reopen a replay window; a non-atomic check-then-insert lets concurrent replays
+   through.
 2. **Request correlation.** Store `AuthnRequestResult::id` in a server-side session bound to the
    browser, pass it to `process_response`, and delete it after one use. For SLO, do the same with
    `LogoutRequestResult::id`.

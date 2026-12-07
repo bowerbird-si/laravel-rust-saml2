@@ -39,8 +39,10 @@ comma-separated Base64 certificates in `SAML2_IDP_CERTS` (or `SAML2_IDP_x509`).
 3. In your `POST /saml2/acs` handler, retrieve and remove the stored request ID, then call
    `auth.acs(&saml_response_b64, Some(&stored_request_id))`.
 4. Insert `user.assertion().assertion_id` into a shared cache with an atomic insert-if-absent that
-   keeps it until at least `user.assertion().replay_cache_until` (`not_on_or_after` plus the clock
-   skew), and reject the login if it was already there. This blocks assertion replay.
+   keeps it until at least the returned `user.assertion().replay_cache_until` timestamp (which
+   covers every interval in which the verifier can accept the assertion, including clock skew and
+   any additional bearer confirmation), and reject the login if it was already there. This blocks
+   assertion replay.
 5. Validate `RelayState` with `Saml2User::intended_url(relay_state, &["https://sp.example.com"])`
    before redirecting.
 

@@ -41,8 +41,10 @@ fn mask_url_userinfo(value: &str) -> std::borrow::Cow<'_, str> {
     while let Some(pos) = rest.find("://") {
         let (head, tail) = rest.split_at(pos + 3);
         out.push_str(head);
+        // RFC 3986 §3.2.1 permits `'` inside userinfo (`sub-delims`), so it must not terminate
+        // the authority scan.
         let authority_end = tail
-            .find(|c: char| matches!(c, '/' | '?' | '#' | '`' | '\'') || c.is_whitespace())
+            .find(|c: char| matches!(c, '/' | '?' | '#' | '`' | '"') || c.is_whitespace())
             .unwrap_or(tail.len());
         let authority = &tail[..authority_end];
         match authority.rfind('@') {

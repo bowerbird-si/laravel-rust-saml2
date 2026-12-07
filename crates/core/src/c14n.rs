@@ -337,17 +337,51 @@ fn check_namespace_uri(prefix: Option<&str>, uri: &str) -> Result<()> {
     )))
 }
 
-/// Checks the namespace declarations written on `node`'s own start tag.
+/// Checks the namespace declarations written on `node`'s own start tag in a single linear pass.
 ///
 /// `roxmltree` does not expose which bindings an element declares itself, so the start tag is
-/// scanned for `xmlns` / `xmlns:p` attribute names (linear in the tag) and each declared URI is
-/// read back, entity-decoded, through the resolved in-scope binding.
+/// scanned once for `xmlns` / `xmlns:p` attributes and their quoted values are entity-decoded
+/// directly without calling `lookup_namespace_uri` (keeping complexity strictly linear in the
+/// start tag length rather than quadratic in the number of declarations).
 fn check_declared_namespace_uris(node: Node<'_, '_>) -> Result<()> {
     let text = node.document().input_text();
     let Some(tag) = text.get(node.range()) else {
         return Ok(());
     };
-    for name in start_tag_attribute_names(tag) {
+    let bytes = tag.as_bytes();
+    // Skip `<` and the element name.
+    let mut i = 1;
+    while i < bytes.len() && !bytes[i].is_ascii_whitespace() && !matches!(bytes[i], b'>' | b'/') {
+        i += 1;
+    }
+    loop {
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= bytes.len() || matches!(bytes[i], b'>' | b'/') {
+            return Ok(());
+        }
+        let name_start = i;
+        while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'=' {
+            i += 1;
+        }
+        let name = &tag[name_start..i];
+        while i < bytes.len() && bytes[i] != b'"' && bytes[i] != b'\'' {
+            i += 1;
+        }
+        let Some(&quote) = bytes.get(i) else {
+            return Ok(());
+        };
+        i += 1;
+        let val_start = i;
+        while i < bytes.len() && bytes[i] != quote {
+            i += 1;
+        }
+        let raw_val = &tag[val_start..i];
+        if i < bytes.len() {
+            i += 1;
+        }
+
         let prefix = match name.strip_prefix("xmlns") {
             Some("") => None,
             Some(rest) => match rest.strip_prefix(':') {
@@ -359,45 +393,71 @@ fn check_declared_namespace_uris(node: Node<'_, '_>) -> Result<()> {
         if prefix == Some("xml") {
             continue;
         }
-        let uri = node.lookup_namespace_uri(prefix).unwrap_or("");
-        check_namespace_uri(prefix, uri)?;
+        let uri = decode_xml_attr_value(raw_val);
+        check_namespace_uri(prefix, &uri)?;
     }
-    Ok(())
 }
 
-/// Attribute names of the start tag at the beginning of `tag` (which starts with `<`), skipping
-/// quoted values.
-fn start_tag_attribute_names(tag: &str) -> Vec<&str> {
-    let bytes = tag.as_bytes();
-    let mut names = Vec::new();
-    // Skip `<` and the element name.
-    let mut i = 1;
-    while i < bytes.len() && !bytes[i].is_ascii_whitespace() && !matches!(bytes[i], b'>' | b'/') {
-        i += 1;
+/// Decodes XML 1.0 §3.3.3 attribute value normalization and predefined/character references in
+/// linear time (`O(raw.len())`). The XML parser has already validated well-formedness.
+fn decode_xml_attr_value(raw: &str) -> std::borrow::Cow<'_, str> {
+    if !raw.contains('&') && !raw.bytes().any(|b| matches!(b, b'\t' | b'\n' | b'\r')) {
+        return std::borrow::Cow::Borrowed(raw);
     }
-    loop {
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
+    let bytes = raw.as_bytes();
+    let mut out = String::with_capacity(raw.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\r' => {
+                if bytes.get(i + 1) == Some(&b'\n') {
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+                out.push(' ');
+            }
+            b'\n' | b'\t' => {
+                out.push(' ');
+                i += 1;
+            }
+            b'&' => {
+                if let Some(rel_semi) = bytes[i + 1..].iter().position(|&b| b == b';') {
+                    let entity = &raw[i + 1..i + 1 + rel_semi];
+                    if let Some(ch) = decode_xml_entity(entity) {
+                        out.push(ch);
+                        i += rel_semi + 2;
+                        continue;
+                    }
+                }
+                out.push('&');
+                i += 1;
+            }
+            _ => {
+                let start = i;
+                i += 1;
+                while i < bytes.len() && !matches!(bytes[i], b'\r' | b'\n' | b'\t' | b'&') {
+                    i += 1;
+                }
+                out.push_str(&raw[start..i]);
+            }
         }
-        if i >= bytes.len() || matches!(bytes[i], b'>' | b'/') {
-            return names;
-        }
-        let start = i;
-        while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'=' {
-            i += 1;
-        }
-        names.push(&tag[start..i]);
-        while i < bytes.len() && bytes[i] != b'"' && bytes[i] != b'\'' {
-            i += 1;
-        }
-        let Some(&quote) = bytes.get(i) else {
-            return names;
-        };
-        i += 1;
-        while i < bytes.len() && bytes[i] != quote {
-            i += 1;
-        }
-        i += 1;
+    }
+    std::borrow::Cow::Owned(out)
+}
+
+fn decode_xml_entity(entity: &str) -> Option<char> {
+    match entity {
+        "lt" => Some('<'),
+        "gt" => Some('>'),
+        "amp" => Some('&'),
+        "quot" => Some('"'),
+        "apos" => Some('\''),
+        _ if entity.starts_with("#x") || entity.starts_with("#X") => u32::from_str_radix(&entity[2..], 16)
+            .ok()
+            .and_then(char::from_u32),
+        _ if entity.starts_with('#') => entity[1..].parse::<u32>().ok().and_then(char::from_u32),
+        _ => None,
     }
 }
 

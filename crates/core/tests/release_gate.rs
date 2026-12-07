@@ -306,6 +306,13 @@ fn unknown_or_malformed_conditions_are_rejected() {
         "<saml:ProxyRestriction Count=\"-1\"/>",
         "<saml:ProxyRestriction/><saml:ProxyRestriction/>",
         "<saml:ProxyRestriction><saml:Issuer>x</saml:Issuer></saml:ProxyRestriction>",
+        // Stray character data inside <ProxyRestriction>.
+        "<saml:ProxyRestriction>stray proxy text</saml:ProxyRestriction>",
+        "<saml:ProxyRestriction><saml:Audience>https://other.example.com</saml:Audience>stray</saml:ProxyRestriction>",
+        // Foreign element, stray text, or xsi:type inside/on <AudienceRestriction>.
+        "<saml:AudienceRestriction><saml:Audience>https://sp.example.com/saml2/metadata</saml:Audience><ext:Extra xmlns:ext=\"urn:example:ext\"/></saml:AudienceRestriction>",
+        "<saml:AudienceRestriction><saml:Audience>https://sp.example.com/saml2/metadata</saml:Audience>stray audience text</saml:AudienceRestriction>",
+        "<saml:AudienceRestriction xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:ext=\"urn:example:ext\" xsi:type=\"ext:CustomAudience\"><saml:Audience>https://sp.example.com/saml2/metadata</saml:Audience></saml:AudienceRestriction>",
         // Character data inside <Conditions>.
         "stray text",
     ] {
@@ -388,6 +395,76 @@ fn replay_cache_until_matches_the_verifier_cutoff() {
     assert_eq!(accepted.replay_cache_until, NOT_ON_OR_AFTER);
     assert_eq!(
         sp_zero.process_response_xml_at(&xml, Some(REQ_ID), NOT_ON_OR_AFTER),
+        Err(Saml2Error::AssertionExpired)
+    );
+}
+
+#[test]
+fn replay_cache_until_covers_multiple_bearer_confirmations() {
+    let (key, cert) = ecdsa_p256();
+    let sp = client(cert.clone(), |_| {});
+
+    // First bearer confirmation expires at 11:00:00Z (1796641200); a second bearer confirmation
+    // for the same SP remains valid until 11:20:00Z (1796642400) (and only becomes active later
+    // via NotBefore). Conditions NotOnOrAfter is 11:30:00Z (1796643000).
+    let first_noa: i64 = 1_796_641_200; // 2026-12-07T11:00:00Z
+    let second_noa: i64 = 1_796_642_400; // 2026-12-07T11:20:00Z
+    let assertion_xml = format!(
+        concat!(
+            "<saml:Assertion xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"_a_multi_sc\" ",
+            "IssueInstant=\"2026-12-07T10:39:50Z\" Version=\"2.0\">",
+            "<saml:Issuer>{idp}</saml:Issuer>",
+            "<saml:Subject><saml:NameID>alice@example.com</saml:NameID>",
+            "<saml:SubjectConfirmation Method=\"urn:oasis:names:tc:SAML:2.0:cm:bearer\">",
+            "<saml:SubjectConfirmationData InResponseTo=\"{req}\" NotOnOrAfter=\"2026-12-07T11:00:00Z\" Recipient=\"{acs}\"/>",
+            "</saml:SubjectConfirmation>",
+            "<saml:SubjectConfirmation Method=\"urn:oasis:names:tc:SAML:2.0:cm:bearer\">",
+            "<saml:SubjectConfirmationData InResponseTo=\"{req}\" NotBefore=\"2026-12-07T11:05:00Z\" NotOnOrAfter=\"2026-12-07T11:20:00Z\" Recipient=\"{acs}\"/>",
+            "</saml:SubjectConfirmation>",
+            "</saml:Subject>",
+            "<saml:Conditions NotBefore=\"2026-12-07T10:00:00Z\" NotOnOrAfter=\"2026-12-07T11:30:00Z\">",
+            "<saml:AudienceRestriction><saml:Audience>{sp}</saml:Audience></saml:AudienceRestriction>",
+            "</saml:Conditions>{authn}</saml:Assertion>"
+        ),
+        idp = IDP_ENTITY_ID,
+        req = REQ_ID,
+        acs = SP_ACS_URL,
+        sp = SP_ENTITY_ID,
+        authn = AUTHN_STATEMENT,
+    );
+    let xml = format!(
+        concat!(
+            "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" ",
+            "xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"_resp_multi_sc\" Version=\"2.0\" ",
+            "IssueInstant=\"2026-12-07T10:39:50Z\" Destination=\"{acs}\" InResponseTo=\"{req}\">",
+            "<saml:Issuer>{idp}</saml:Issuer>",
+            "<samlp:Status><samlp:StatusCode Value=\"urn:oasis:names:tc:SAML:2.0:status:Success\"/></samlp:Status>",
+            "{assertion}</samlp:Response>"
+        ),
+        acs = SP_ACS_URL,
+        req = REQ_ID,
+        idp = IDP_ENTITY_ID,
+        assertion = sign(&assertion_xml, &key, &cert),
+    );
+
+    let accepted = sp
+        .process_response_xml_at(&xml, Some(REQ_ID), NOW)
+        .expect("first confirmation valid at NOW");
+    assert_eq!(accepted.not_on_or_after, first_noa);
+    assert_eq!(accepted.replay_cache_until, second_noa + SKEW);
+
+    // After the first confirmation has expired (even past skew), the second confirmation is still
+    // accepted by the verifier, and remains strictly inside `replay_cache_until`.
+    let during_second = first_noa + SKEW + 300;
+    assert!(during_second < accepted.replay_cache_until);
+    sp.process_response_xml_at(&xml, Some(REQ_ID), during_second)
+        .expect("second confirmation still acceptable");
+    sp.process_response_xml_at(&xml, Some(REQ_ID), second_noa + SKEW - 1)
+        .expect("last valid second of second confirmation");
+
+    // Once `replay_cache_until` is reached, no confirmation can be accepted.
+    assert_eq!(
+        sp.process_response_xml_at(&xml, Some(REQ_ID), accepted.replay_cache_until),
         Err(Saml2Error::AssertionExpired)
     );
 }
@@ -767,6 +844,18 @@ fn assertion_and_binding_debug_output_is_redacted() {
     assert_no_markers(&format!("{request:?} {opts:?} {:?}", request.post_binding));
     assert!(!format!("{request:?}").contains("<samlp:"));
 
+    // `HttpPostBinding` redacts `action_url` too, even if constructed with a secret URL.
+    let secret_post = laravel_rust_saml2_core::HttpPostBinding {
+        action_url: "https://admin:SECRETPASS@idp.example/sso?token=RELAY-MARKER".to_owned(),
+        field_name: "SAMLRequest".to_owned(),
+        saml_message: "c2VjcmV0".to_owned(),
+        relay_state: Some("RELAY-MARKER".to_owned()),
+    };
+    let post_dbg = format!("{secret_post:?}");
+    assert_no_markers(&post_dbg);
+    assert!(!post_dbg.contains("idp.example"), "{post_dbg}");
+    assert!(post_dbg.contains("action_url_len"), "{post_dbg}");
+
     // Decoded HTTP-Redirect parameters and the parsed LogoutRequest.
     let query = redirect_query(
         "SAMLRequest",
@@ -812,13 +901,19 @@ fn error_debug_and_display_are_sanitized_and_mask_url_credentials() {
     }
     assert!(format!("{err:?}").starts_with("InvalidIssuer("));
 
-    let err = Saml2Error::InvalidDestination {
-        expected: SP_SLS_URL.to_owned(),
-        actual: "https://admin:SECRETPASS@evil.example/sls?x=1".to_owned(),
-    };
-    for rendered in [err.to_string(), format!("{err:?}")] {
-        assert_no_markers(&rendered);
-        assert!(rendered.contains("https://***@evil.example/sls"), "{rendered}");
+    for url in [
+        "https://admin:SECRETPASS@evil.example/sls?x=1",
+        "https://admin:o'SECRETPASS@evil.example/sls?x=1",
+        "'https://admin:o'SECRETPASS@evil.example'",
+    ] {
+        let err = Saml2Error::InvalidDestination {
+            expected: SP_SLS_URL.to_owned(),
+            actual: url.to_owned(),
+        };
+        for rendered in [err.to_string(), format!("{err:?}")] {
+            assert_no_markers(&rendered);
+            assert!(rendered.contains("https://***@evil.example"), "{url}: {rendered}");
+        }
     }
 
     // Status messages are never rendered at all.
@@ -1020,4 +1115,54 @@ fn signer_inserts_after_the_real_start_tag_end() {
         assert!(signed.ends_with(suffix), "{signed}");
         verify_root(&signed, &cert).unwrap_or_else(|err| panic!("{xml}: {err}"));
     }
+
+    // Foreign-namespace `<Issuer>` must not hijack the SAML `<saml:Issuer>` insertion point.
+    let foreign_issuer =
+        "<Root ID=\"_r5\"><ext:Issuer xmlns:ext=\"urn:example:ext\">x</ext:Issuer><Child/></Root>";
+    let signed_foreign = sign(foreign_issuer, &key, &cert);
+    assert!(
+        signed_foreign.starts_with("<Root ID=\"_r5\"><ds:Signature "),
+        "{signed_foreign}"
+    );
+    assert!(
+        signed_foreign.ends_with(
+            "</ds:Signature><ext:Issuer xmlns:ext=\"urn:example:ext\">x</ext:Issuer><Child/></Root>"
+        ),
+        "{signed_foreign}"
+    );
+    verify_root(&signed_foreign, &cert).expect("foreign Issuer verifies");
+
+    // A real `<saml:Issuer>` still receives `<ds:Signature>` immediately after it.
+    let saml_issuer = "<samlp:AuthnRequest xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" \
+        xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"_r6\">\
+        <saml:Issuer>https://sp.example.com</saml:Issuer></samlp:AuthnRequest>";
+    let signed_saml = sign(saml_issuer, &key, &cert);
+    assert!(
+        signed_saml.contains("</saml:Issuer><ds:Signature "),
+        "{signed_saml}"
+    );
+    verify_root(&signed_saml, &cert).expect("SAML Issuer verifies");
+}
+
+#[test]
+fn c14n_linear_namespace_check_decodes_entities_and_handles_many_declarations() {
+    // Entity-encoded absolute URI succeeds; entity-encoded relative URI fails.
+    let ok_xml = "<r><c xmlns:a=\"&#x75;rn:example:ok\"/></r>";
+    laravel_rust_saml2_core::canonicalize_xml(ok_xml, laravel_rust_saml2_core::C14nMode::Exclusive, &[])
+        .expect("entity-encoded absolute URI");
+
+    let bad_xml = "<r><c xmlns:a=\"&#x72;elative/path\"/></r>";
+    let err =
+        laravel_rust_saml2_core::canonicalize_xml(bad_xml, laravel_rust_saml2_core::C14nMode::Exclusive, &[])
+            .expect_err("entity-encoded relative URI must fail");
+    assert!(matches!(err, Saml2Error::Canonicalization(_)), "{err:?}");
+
+    // Many namespace declarations on a descendant element stay fast and linear.
+    let mut big = String::from("<r><c");
+    for i in 0..300 {
+        big.push_str(&format!(" xmlns:p{i}=\"urn:ns:{i}\""));
+    }
+    big.push_str("/></r>");
+    laravel_rust_saml2_core::canonicalize_xml(&big, laravel_rust_saml2_core::C14nMode::Exclusive, &[])
+        .expect("300 declarations canonicalize linearly");
 }

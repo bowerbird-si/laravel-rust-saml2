@@ -508,12 +508,14 @@ pub struct SamlAssertion {
     /// `<saml:AttributeStatement>` attributes keyed by `FriendlyName` (only attributes that declare
     /// a non-empty `FriendlyName`, matching `OneLogin\Saml2\Response::getAttributesWithFriendlyName()`).
     pub friendly_attributes: BTreeMap<String, Vec<String>>,
-    /// Effective `NotOnOrAfter` Unix timestamp seconds (minimum of SubjectConfirmation and Conditions).
+    /// Effective `NotOnOrAfter` Unix timestamp seconds (minimum of the matched SubjectConfirmation
+    /// and Conditions).
     pub not_on_or_after: i64,
-    /// Unix timestamp (seconds) until which this assertion would still be accepted:
-    /// `not_on_or_after + clock_skew`. The verifier accepts the assertion only while
-    /// `now < replay_cache_until`, so a replay cache must keep [`Self::assertion_id`] at least until
-    /// this instant (not merely until `not_on_or_after`).
+    /// Unix timestamp (seconds) until which this assertion could still be accepted (covering the
+    /// latest bearer `<saml:SubjectConfirmation>` for this SP, bounded by `<saml:Conditions
+    /// NotOnOrAfter>` and `<saml:AuthnStatement SessionNotOnOrAfter>` when present, plus
+    /// `clock_skew`). The verifier accepts the assertion only while `now < replay_cache_until`, so
+    /// a replay cache must keep [`Self::assertion_id`] at least until this instant.
     pub replay_cache_until: i64,
     /// Whether the outer `<samlp:Response>` carried a verified signature.
     pub response_signed: bool,
@@ -1182,13 +1184,15 @@ impl Saml2Client {
         let name_id_format = name_id_node.attribute("Format").map(ToOwned::to_owned);
 
         // <saml:SubjectConfirmation Method="...bearer"> and <saml:SubjectConfirmationData>.
-        let (sc_not_on_or_after, sc_in_response_to) = validate_subject_confirmation(
+        let sc = validate_subject_confirmation(
             subject,
             &self.config.sp.acs_url,
             expected_in_response_to,
             now_unix_secs,
             skew,
         )?;
+        let sc_not_on_or_after = sc.not_on_or_after;
+        let sc_in_response_to = sc.in_response_to;
 
         // An unsolicited response must not carry a (signed) SubjectConfirmationData InResponseTo
         // either: that assertion was issued for some other SP-initiated login and is being
@@ -1273,6 +1277,14 @@ impl Saml2Client {
             }
         }
 
+        let mut replay_not_on_or_after = sc.max_replay_not_on_or_after;
+        if let Some(c_noa) = cond_not_on_or_after {
+            replay_not_on_or_after = replay_not_on_or_after.min(c_noa);
+        }
+        if let Some(s_noa) = session_not_on_or_after {
+            replay_not_on_or_after = replay_not_on_or_after.min(s_noa);
+        }
+
         Ok(SamlAssertion {
             response_id,
             assertion_id,
@@ -1285,7 +1297,7 @@ impl Saml2Client {
             attributes,
             friendly_attributes,
             not_on_or_after: effective_not_on_or_after,
-            replay_cache_until: effective_not_on_or_after.saturating_add(skew),
+            replay_cache_until: replay_not_on_or_after.saturating_add(skew),
             response_signed,
             assertion_signed,
         })
@@ -1827,15 +1839,27 @@ fn validate_response_status(response: Node<'_, '_>) -> Result<()> {
     Ok(())
 }
 
+struct SubjectConfirmationMatch {
+    /// `NotOnOrAfter` of the selected valid bearer confirmation.
+    not_on_or_after: i64,
+    /// Latest `NotOnOrAfter` across every bearer confirmation targeting this SP's ACS URL,
+    /// ensuring the replay cache covers any later confirmation that could still be accepted after
+    /// the selected one expires.
+    max_replay_not_on_or_after: i64,
+    in_response_to: Option<String>,
+}
+
 fn validate_subject_confirmation(
     subject: Node<'_, '_>,
     expected_acs_url: &str,
     expected_in_response_to: Option<&str>,
     now_unix_secs: i64,
     skew: i64,
-) -> Result<(i64, Option<String>)> {
+) -> Result<SubjectConfirmationMatch> {
     let confirmations = direct_children(subject, NS_SAML, "SubjectConfirmation");
     let mut last_error: Option<Saml2Error> = None;
+    let mut selected: Option<(i64, Option<String>)> = None;
+    let mut max_replay_noa: Option<i64> = None;
 
     for sc in confirmations {
         if sc.attribute("Method") != Some(CM_BEARER) {
@@ -1843,10 +1867,12 @@ fn validate_subject_confirmation(
         }
         let data_nodes = direct_children(sc, NS_SAML, "SubjectConfirmationData");
         if data_nodes.len() != 1 {
-            last_error = Some(Saml2Error::InvalidSubjectConfirmation(
-                "bearer SubjectConfirmation must have exactly one `<saml:SubjectConfirmationData>`"
-                    .to_owned(),
-            ));
+            if selected.is_none() {
+                last_error = Some(Saml2Error::InvalidSubjectConfirmation(
+                    "bearer SubjectConfirmation must have exactly one `<saml:SubjectConfirmationData>`"
+                        .to_owned(),
+                ));
+            }
             continue;
         }
         let data = data_nodes[0];
@@ -1854,15 +1880,19 @@ fn validate_subject_confirmation(
         let recipient = match data.attribute("Recipient") {
             Some(r) if r == expected_acs_url => r,
             Some(r) => {
-                last_error = Some(Saml2Error::InvalidSubjectConfirmation(format!(
-                    "Recipient mismatch: expected `{expected_acs_url}`, got `{r}`"
-                )));
+                if selected.is_none() {
+                    last_error = Some(Saml2Error::InvalidSubjectConfirmation(format!(
+                        "Recipient mismatch: expected `{expected_acs_url}`, got `{r}`"
+                    )));
+                }
                 continue;
             }
             None => {
-                last_error = Some(Saml2Error::InvalidSubjectConfirmation(
-                    "SubjectConfirmationData is missing `Recipient`".to_owned(),
-                ));
+                if selected.is_none() {
+                    last_error = Some(Saml2Error::InvalidSubjectConfirmation(
+                        "SubjectConfirmationData is missing `Recipient`".to_owned(),
+                    ));
+                }
                 continue;
             }
         };
@@ -1871,13 +1901,28 @@ fn validate_subject_confirmation(
         let noa_raw = match data.attribute("NotOnOrAfter") {
             Some(v) => v,
             None => {
-                last_error = Some(Saml2Error::InvalidSubjectConfirmation(
-                    "SubjectConfirmationData is missing `NotOnOrAfter`".to_owned(),
-                ));
+                if selected.is_none() {
+                    last_error = Some(Saml2Error::InvalidSubjectConfirmation(
+                        "SubjectConfirmationData is missing `NotOnOrAfter`".to_owned(),
+                    ));
+                }
                 continue;
             }
         };
-        let noa = parse_saml_timestamp(noa_raw)?;
+        let noa = match parse_saml_timestamp(noa_raw) {
+            Ok(noa) => noa,
+            Err(err) if selected.is_none() => return Err(err),
+            Err(_) => continue,
+        };
+        // Track the latest parseable `NotOnOrAfter` across every bearer confirmation for our ACS,
+        // including confirmations whose `NotBefore` is in the future or whose `InResponseTo` differs,
+        // so `replay_cache_until` covers every interval in which this assertion could be accepted.
+        max_replay_noa = Some(max_replay_noa.map_or(noa, |prev| prev.max(noa)));
+
+        if selected.is_some() {
+            continue;
+        }
+
         if now_unix_secs >= noa.saturating_add(skew) {
             last_error = Some(Saml2Error::AssertionExpired);
             continue;
@@ -1902,7 +1947,15 @@ fn validate_subject_confirmation(
             continue;
         }
 
-        return Ok((noa, sc_irt));
+        selected = Some((noa, sc_irt));
+    }
+
+    if let Some((not_on_or_after, in_response_to)) = selected {
+        return Ok(SubjectConfirmationMatch {
+            not_on_or_after,
+            max_replay_not_on_or_after: max_replay_noa.unwrap_or(not_on_or_after),
+            in_response_to,
+        });
     }
 
     Err(last_error.unwrap_or_else(|| {
@@ -1926,6 +1979,15 @@ fn validate_conditions(
     }
     let conditions = conditions_nodes[0];
 
+    for attr in conditions.attributes() {
+        let valid = attr.namespace().is_none() && matches!(attr.name(), "NotBefore" | "NotOnOrAfter");
+        if !valid {
+            return Err(Saml2Error::UnsupportedCondition(
+                "`<saml:Conditions>` accepts only `NotBefore` and `NotOnOrAfter` attributes".to_owned(),
+            ));
+        }
+    }
+
     if let Some(nb_raw) = conditions.attribute("NotBefore") {
         let nb = parse_saml_timestamp(nb_raw)?;
         if nb > now_unix_secs.saturating_add(skew) {
@@ -1946,6 +2008,7 @@ fn validate_conditions(
 
     // SAML 2.0 Core §2.5.1.1: a condition the relying party cannot evaluate makes the assertion
     // invalid. Inspect every child; only the standard, evaluable conditions are accepted.
+    let mut audience_restrictions = 0usize;
     let mut one_time_use = 0usize;
     let mut proxy_restrictions = 0usize;
     for child in conditions.children() {
@@ -1968,7 +2031,12 @@ fn validate_conditions(
             )));
         }
         match name {
-            "AudienceRestriction" => {}
+            "AudienceRestriction" => {
+                // Per SAML 2.0 Core §2.5.1.4, every <AudienceRestriction> must be structurally
+                // valid (no foreign children, attributes, or stray text) and include our SP entity ID.
+                audience_restrictions += 1;
+                validate_audience_restriction(child, sp_entity_id)?;
+            }
             "OneTimeUse" => {
                 // §2.5.1.5: at most one, empty. The SP consumes assertions once (the replay cache
                 // enforces it) and never caches them for reuse, so the condition is satisfied.
@@ -1999,35 +2067,59 @@ fn validate_conditions(
         }
     }
 
-    let audience_restrictions = direct_children(conditions, NS_SAML, "AudienceRestriction");
-    if audience_restrictions.is_empty() {
+    if audience_restrictions == 0 {
         return Err(Saml2Error::InvalidAudience {
             expected: sp_entity_id.to_owned(),
         });
     }
 
-    // Per SAML 2.0 Core §2.5.1.4, every <AudienceRestriction> must include our SP entity ID.
-    for ar in audience_restrictions {
-        let audiences = direct_children(ar, NS_SAML, "Audience");
-        let mut matched = false;
-        for aud_node in audiences {
-            let aud_text = strict_element_text(aud_node, "saml:Audience")?;
-            if aud_text.trim() == sp_entity_id {
-                matched = true;
-            }
-        }
-        if !matched {
-            return Err(Saml2Error::InvalidAudience {
-                expected: sp_entity_id.to_owned(),
-            });
-        }
-    }
-
     Ok(cond_noa)
 }
 
-/// Checks the shape of a `<saml:ProxyRestriction>`: an optional non-negative integer `Count` and
-/// only `<saml:Audience>` children.
+/// Validates a `<saml:AudienceRestriction>`: no attributes (such as `xsi:type`), no stray
+/// character data, only `<saml:Audience>` children (each without attributes), and at least one
+/// audience matching `sp_entity_id`.
+fn validate_audience_restriction(node: Node<'_, '_>, sp_entity_id: &str) -> Result<()> {
+    if node.attributes().next().is_some() {
+        return Err(Saml2Error::UnsupportedCondition(
+            "`<saml:AudienceRestriction>` must not carry attributes".to_owned(),
+        ));
+    }
+    let mut matched = false;
+    for child in node.children() {
+        match child.node_type() {
+            roxmltree::NodeType::Element => {
+                if child.tag_name().namespace() != Some(NS_SAML)
+                    || child.tag_name().name() != "Audience"
+                    || child.attributes().next().is_some()
+                {
+                    return Err(Saml2Error::UnsupportedCondition(
+                        "`<saml:AudienceRestriction>` may only contain `<saml:Audience>`".to_owned(),
+                    ));
+                }
+                let aud_text = strict_element_text(child, "saml:Audience")?;
+                if aud_text.trim() == sp_entity_id {
+                    matched = true;
+                }
+            }
+            roxmltree::NodeType::Text if child.text().is_some_and(|t| !t.trim().is_empty()) => {
+                return Err(Saml2Error::UnsupportedCondition(
+                    "`<saml:AudienceRestriction>` must not contain character data".to_owned(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    if !matched {
+        return Err(Saml2Error::InvalidAudience {
+            expected: sp_entity_id.to_owned(),
+        });
+    }
+    Ok(())
+}
+
+/// Checks the shape of a `<saml:ProxyRestriction>`: an optional non-negative integer `Count`, no
+/// stray character data, and only `<saml:Audience>` children (without attributes).
 fn validate_proxy_restriction(node: Node<'_, '_>) -> Result<()> {
     for attr in node.attributes() {
         let valid = attr.namespace().is_none()
@@ -2040,13 +2132,26 @@ fn validate_proxy_restriction(node: Node<'_, '_>) -> Result<()> {
             ));
         }
     }
-    for child in node.children().filter(Node::is_element) {
-        if child.tag_name().namespace() != Some(NS_SAML) || child.tag_name().name() != "Audience" {
-            return Err(Saml2Error::UnsupportedCondition(
-                "`<saml:ProxyRestriction>` may only contain `<saml:Audience>`".to_owned(),
-            ));
+    for child in node.children() {
+        match child.node_type() {
+            roxmltree::NodeType::Element => {
+                if child.tag_name().namespace() != Some(NS_SAML)
+                    || child.tag_name().name() != "Audience"
+                    || child.attributes().next().is_some()
+                {
+                    return Err(Saml2Error::UnsupportedCondition(
+                        "`<saml:ProxyRestriction>` may only contain `<saml:Audience>`".to_owned(),
+                    ));
+                }
+                strict_element_text(child, "saml:Audience")?;
+            }
+            roxmltree::NodeType::Text if child.text().is_some_and(|t| !t.trim().is_empty()) => {
+                return Err(Saml2Error::UnsupportedCondition(
+                    "`<saml:ProxyRestriction>` must not contain character data".to_owned(),
+                ));
+            }
+            _ => {}
         }
-        strict_element_text(child, "saml:Audience")?;
     }
     Ok(())
 }

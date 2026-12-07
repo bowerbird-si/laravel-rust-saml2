@@ -56,8 +56,8 @@ pub fn max_redirect_query_bytes(max_b64_bytes: usize) -> usize {
 
 /// Payload for submitting a SAML 2.0 message via the HTTP-POST binding (`<form method="POST">`).
 ///
-/// `Debug` is redacted: it shows the target URL, field name and sizes, never the encoded message or
-/// the `RelayState`.
+/// `Debug` is redacted: it shows the field name and sizes, never the target URL, encoded message,
+/// or `RelayState`.
 #[derive(Clone, PartialEq, Eq)]
 pub struct HttpPostBinding {
     /// Target IdP or SP endpoint URL (`form action`).
@@ -87,7 +87,7 @@ pub struct RedirectBindingParams {
 impl std::fmt::Debug for HttpPostBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("HttpPostBinding")
-            .field("action_url", &self.action_url)
+            .field("action_url_len", &self.action_url.len())
             .field("field_name", &self.field_name)
             .field("saml_message_len", &self.saml_message.len())
             .field("has_relay_state", &self.relay_state.is_some())

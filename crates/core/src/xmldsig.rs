@@ -24,7 +24,7 @@ use roxmltree::Node;
 use subtle::ConstantTimeEq;
 
 use crate::c14n::{C14nMode, canonicalize_node, parse_prefix_list};
-use crate::constants::{MAX_PREFIX_LIST_ENTRIES, NS_DS, NS_EXC_C14N, TRANSFORM_ENVELOPED_SIGNATURE};
+use crate::constants::{MAX_PREFIX_LIST_ENTRIES, NS_DS, NS_EXC_C14N, NS_SAML, TRANSFORM_ENVELOPED_SIGNATURE};
 use crate::crypto::{DigestAlgorithm, SignatureAlgorithm, SigningKey, X509Certificate};
 use crate::error::{Result, Saml2Error};
 use crate::xml::{
@@ -328,10 +328,9 @@ pub fn sign_enveloped_xml(
 
     // Insertion point: after a direct `<saml:Issuer>...</saml:Issuer>` if present, else right after
     // the root element's start tag.
-    if let Some(issuer) = root
-        .children()
-        .find(|n| n.is_element() && n.tag_name().name() == "Issuer")
-    {
+    if let Some(issuer) = root.children().find(|n| {
+        n.is_element() && n.tag_name().namespace() == Some(NS_SAML) && n.tag_name().name() == "Issuer"
+    }) {
         let offset = issuer.range().end;
         signed_xml.push_str(&xml[..offset]);
         signed_xml.push_str(&signature_block);

@@ -1,0 +1,37 @@
+[package]
+name = "laravel-rust-saml2-core"
+description = "Rust port of scaler-tech/laravel-saml2: framework-free pure-Rust SAML 2.0 Service Provider, Exclusive C14N, and XML-DSig verification. Community package, not affiliated with Laravel."
+documentation = "https://docs.rs/laravel-rust-saml2-core"
+readme = "README.md"
+keywords = ["laravel", "saml2", "xmldsig", "c14n", "laravel-saml2"]
+categories = ["authentication", "web-programming"]
+include = ["src/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+base64.workspace = true
+der.workspace = true
+flate2.workspace = true
+pem-rfc7468.workspace = true
+percent-encoding.workspace = true
+ring.workspace = true
+roxmltree.workspace = true
+spki.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+time.workspace = true
+url.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

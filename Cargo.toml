@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/core", "crates/laravel-rust-saml2"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,8 +12,24 @@ homepage = "https://oss.bowerbird.si/saml2/"
 authors = ["Bowerbird SI"]
 
 [workspace.dependencies]
-# The framework, when a crate needs it (add `laravel-rust.workspace = true` to that crate):
-# laravel-rust = { version = "0.2", default-features = false }
+base64 = "0.23.1"
+der = { version = "0.8.3", features = ["oid", "alloc"] }
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+laravel-rust = { version = "0.2", default-features = false }
+laravel-rust-saml2-core = { version = "0.1.0", path = "crates/core" }
+pem-rfc7468 = { version = "1.0.0", features = ["alloc"] }
+percent-encoding = "2.3.2"
+ring = "0.17.14"
+roxmltree = "0.21.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+spki = "0.8.1"
+subtle = "2.6.1"
+thiserror = "2.0.21"
+time = { version = "0.3.55", features = ["formatting", "parsing"] }
+url = "2.5.9"
+zeroize = { version = "1.9.2", features = ["derive"] }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "deny"

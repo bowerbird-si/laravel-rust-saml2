@@ -5,7 +5,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "scaler-tech/laravel-saml2": "2.7.2"
+        "onelogin/php-saml": "4.6.0"
     },
     "config": {
         "sort-packages": true

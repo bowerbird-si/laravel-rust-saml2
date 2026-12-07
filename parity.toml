@@ -5,7 +5,7 @@ schema = 1
 [upstream]
 package = "scaler-tech/laravel-saml2"
 version = "2.7.2"
-commit = "765b4bb0c56c1fb13b14779e843cd935c5b2eb6a"     # the full commit SHA of that release
+commit = "765b4bb0c56c1fb13b14779e843cd935c5b2eb6a"
 license = "MIT"
 url = "https://github.com/scaler-tech/laravel-saml2"
 
@@ -15,7 +15,7 @@ image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65
 php = "8.4"
 
 [environment.packages]
-"scaler-tech/laravel-saml2" = "2.7.2"
+"onelogin/php-saml" = "4.6.0"
 
 [regenerate]
 setup = "install-php-extensions @composer >/dev/null"
@@ -23,19 +23,167 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 0
+count = 34
 source = "self"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-07
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of scaler-tech/laravel-saml2"
-status = "planned"
+id = "exclusive-c14n"
+upstream = "DOMNode::C14N(true, ...) Exclusive XML Canonicalization 1.0 (xml-exc-c14n# and WithComments)"
+status = "covered"
 core = true
+tests = [
+  "crates/core/tests/conformance.rs::conformance_c14n_group",
+  "conformance/cases/c14n.json#c14n-default-ns-simple",
+  "conformance/cases/c14n.json#c14n-unused-ns-stripped",
+  "conformance/cases/c14n.json#c14n-shadowed-prefix-rebound",
+  "conformance/cases/c14n.json#c14n-default-ns-undeclare",
+  "conformance/cases/c14n.json#c14n-inclusive-prefix-list",
+  "conformance/cases/c14n.json#c14n-inclusive-default-prefix",
+  "conformance/cases/c14n.json#c14n-duplicate-uri-distinct-prefixes",
+  "conformance/cases/c14n.json#c14n-multi-ns-attribute-sorting",
+  "conformance/cases/c14n.json#c14n-attr-escaping-ws-entities",
+  "conformance/cases/c14n.json#c14n-text-escaping-and-cr",
+  "conformance/cases/c14n.json#c14n-cdata-expanded",
+  "conformance/cases/c14n.json#c14n-empty-elements-expanded",
+  "conformance/cases/c14n.json#c14n-comments-omitted",
+  "conformance/cases/c14n.json#c14n-comments-preserved",
+  "conformance/cases/c14n.json#c14n-subtree-by-id-excludes-outer-unused-ns",
+  "conformance/cases/c14n.json#c14n-subtree-by-id-with-prefix-list",
+  "conformance/cases/c14n.json#c14n-sibling-ns-not-leaked",
+  "conformance/cases/c14n.json#c14n-realistic-signed-info",
+]
+
+[[ability]]
+id = "xmldsig-enveloped-verification"
+upstream = "OneLogin\\Saml2\\Utils::validateSign() / Response signature verification (RSA-SHA256/384/512, ECDSA-SHA256/384)"
+status = "covered"
+core = true
+tests = [
+  "crates/core/tests/conformance.rs::conformance_response_group",
+  "conformance/cases/response.json#resp-rsa-sha256-assertion-signed",
+  "conformance/cases/response.json#resp-rsa-sha384-assertion-signed",
+  "conformance/cases/response.json#resp-rsa-sha512-assertion-signed",
+  "conformance/cases/response.json#resp-rsa-sha256-message-signed",
+  "conformance/cases/response.json#resp-rsa-sha256-dual-signed",
+  "crates/core/tests/xsw_corpus.rs::xsw_1_through_8_ecdsa_p256_corpus",
+  "crates/core/tests/xsw_corpus.rs::xsw_1_through_8_php_rsa2048_corpus",
+]
+
+[[ability]]
+id = "algorithm-pinning-and-no-fingerprint-only"
+upstream = "OneLogin\\Saml2\\Settings security defaults (SHA-1 algorithms and certFingerprint-only validation)"
+status = "diverged"
+core = true
+reason = "Security hardening: Rust unconditionally rejects SHA-1 (`rsa-sha1`, `sha1`), `hmac-*`, unknown algorithms, XPath/XSLT transforms, and `certFingerprint`-only validation, and fails closed if both `want_assertions_signed` and `want_messages_signed` are disabled."
+tests = [
+  "crates/core/tests/xsw_corpus.rs::rejects_sha1_downgrade_hmac_xpath_dtd_xxe_pi_and_deflate_zip_bomb",
+]
+
+[[ability]]
+id = "xsw-and-comment-splitting-defense"
+upstream = "OneLogin\\Saml2\\Response XML Signature Wrapping, duplicate ID, and comment-splitting checks"
+status = "diverged"
+core = true
+reason = "Security hardening: Rust rejects all DTD/entity declarations, non-XML-decl processing instructions, duplicate IDs anywhere in the document, XML comments inside `<NameID>` and `<AttributeValue>`, any `<Assertion>` outside the single direct child of `<Response>`, and extracts all claims solely from the verified `<Assertion>` subtree."
+tests = [
+  "crates/core/tests/xsw_corpus.rs::xsw_1_through_8_ecdsa_p256_corpus",
+  "crates/core/tests/xsw_corpus.rs::xsw_1_through_8_php_rsa2048_corpus",
+  "crates/core/tests/xsw_corpus.rs::rejects_comment_splitting_in_name_id_and_attribute_value",
+  "crates/core/tests/xsw_corpus.rs::rejects_duplicate_id_unsigned_sibling_and_encrypted_assertion",
+]
+
+[[ability]]
+id = "response-claim-and-attribute-extraction"
+upstream = "Slides\\Saml2\\Auth::acs(), Saml2User::getUserId(), getNameId(), getSessionIndex(), getAttributes(), getAttributesWithFriendlyName(), parseAttributes()"
+status = "covered"
+core = true
+tests = [
+  "crates/core/tests/conformance.rs::conformance_response_group",
+  "conformance/cases/response.json#resp-multivalued-attributes-and-friendly-names",
+  "crates/core/tests/xsw_corpus.rs::rejects_claim_tampering_wrong_audience_recipient_destination_and_time_bounds",
+  "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",
+]
+
+[[ability]]
+id = "encrypted-assertions"
+upstream = "OneLogin\\Saml2\\Response XML Encryption (`<saml:EncryptedAssertion>` and `<saml:EncryptedID>`)"
+status = "diverged"
+core = false
+reason = "XML Encryption decryption is not implemented in 0.1.0; encrypted assertions and encrypted NameIDs fail closed with typed errors (`EncryptedAssertionUnsupported`, `EncryptedNameIdUnsupported`) and never fall back to an unsigned assertion."
+tests = [
+  "crates/core/tests/xsw_corpus.rs::rejects_duplicate_id_unsigned_sibling_and_encrypted_assertion",
+]
+
+[[ability]]
+id = "authn-request-and-bindings"
+upstream = "Slides\\Saml2\\Auth::login(), OneLogin\\Saml2\\AuthnRequest, HTTP-Redirect DEFLATE+Base64+RFC3986 and HTTP-POST"
+status = "covered"
+core = true
+tests = [
+  "crates/core/tests/conformance.rs::conformance_authn_request_group",
+  "conformance/cases/authn_request.json#authn-default-redirect",
+  "conformance/cases/authn_request.json#authn-force-and-passive",
+  "conformance/cases/authn_request.json#authn-no-nameid-policy-no-authn-ctx",
+  "conformance/cases/authn_request.json#authn-custom-relay-state-and-special-chars",
+  "conformance/cases/authn_request.json#authn-multiple-authn-contexts",
+  "crates/core/tests/protocol_and_slo.rs::signed_authn_request_and_single_logout_roundtrip",
+]
+
+[[ability]]
+id = "sp-metadata-generation"
+upstream = "Slides\\Saml2\\Auth::getMetadata(), OneLogin\\Saml2\\Metadata::builder(), addX509KeyDescriptors(), signMetadata()"
+status = "covered"
+core = true
+tests = [
+  "crates/core/tests/protocol_and_slo.rs::sp_metadata_generation_with_key_descriptor_and_signature",
+  "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",
+]
+
+[[ability]]
+id = "idp-metadata-parsing"
+upstream = "OneLogin\\Saml2\\IdPMetadataParser::parseXML() (entityID, SSO/SLO endpoints, rollover certs, NameIDFormat)"
+status = "covered"
+core = true
+tests = [
+  "crates/core/tests/conformance.rs::conformance_metadata_group",
+  "conformance/cases/metadata.json#meta-standard-idp-single-cert",
+  "conformance/cases/metadata.json#meta-idp-cert-rollover-multi-signing",
+  "conformance/cases/metadata.json#meta-idp-signing-vs-encryption-certs",
+  "conformance/cases/metadata.json#meta-federation-entity-selection-by-id",
+  "conformance/cases/metadata.json#meta-preferred-post-binding-and-nameid",
+]
+
+[[ability]]
+id = "single-logout-slo"
+upstream = "Slides\\Saml2\\Auth::logout(), Auth::sls(), OneLogin\\Saml2\\LogoutRequest and LogoutResponse HTTP-Redirect signature verification"
+status = "covered"
+core = true
+tests = [
+  "crates/core/tests/protocol_and_slo.rs::signed_authn_request_and_single_logout_roundtrip",
+]
+
+[[ability]]
+id = "relay-state-validation"
+upstream = "Saml2User::getIntendedUrl() (unvalidated RelayState redirect)"
+status = "diverged"
+core = false
+reason = "Security hardening: `validate_relay_state` and `Saml2User::intended_url` reject control characters, backslashes, protocol-relative URLs (`//`), non-HTTP(S) schemes (`javascript:`, `data:`), userinfo, and origins outside an explicit allowlist."
+tests = [
+  "crates/core/tests/protocol_and_slo.rs::relay_state_validation_blocks_open_redirects_and_injection",
+  "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",
+]
+
+[[ability]]
+id = "laravel-service-provider-config-and-routes"
+upstream = "Slides\\Saml2\\ServiceProvider, config/saml2.php, multi-tenant Eloquent Tenant model, Artisan commands, and built-in routes"
+status = "diverged"
+core = false
+reason = "Native Laravel for Rust 0.2 integration: registers `Saml2Config` (`#[derive(Section)]` with `Zeroizing<String>` private key), `Saml2Client`, `Saml2Auth`, and `Saml2Service` via `Saml2ServiceProvider`. Applications bind their own HTTP routes and store `InResponseTo` / assertion replay state in their session or cache store rather than shipping Eloquent tenant migrations or global PHP superglobals (`$_POST`/`$_GET`/`$_SERVER`)."
+tests = [
+  "crates/laravel-rust-saml2/tests/adapter.rs::saml2_config_loads_laravel_and_bookstack_env_vars_and_redacts_private_key",
+  "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",
+]

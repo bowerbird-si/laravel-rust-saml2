@@ -1,0 +1,54 @@
+{
+  "group": "authn_request",
+  "description": "AuthnRequest XML & HTTP-Redirect DEFLATE/Base64/RFC3986 encoding parity cases against onelogin/php-saml.",
+  "cases": [
+    {
+      "id": "authn-default-redirect",
+      "force_authn": false,
+      "is_passive": false,
+      "set_name_id_policy": true,
+      "requested_authn_context": true,
+      "relay_state": "/dashboard",
+      "idp_sso_url": "https://idp.example.com/sso"
+    },
+    {
+      "id": "authn-force-and-passive",
+      "force_authn": true,
+      "is_passive": true,
+      "set_name_id_policy": true,
+      "requested_authn_context": true,
+      "relay_state": null,
+      "idp_sso_url": "https://idp.example.com/sso"
+    },
+    {
+      "id": "authn-no-nameid-policy-no-authn-ctx",
+      "force_authn": false,
+      "is_passive": false,
+      "set_name_id_policy": false,
+      "requested_authn_context": false,
+      "relay_state": "/books/overview",
+      "idp_sso_url": "https://idp.example.com/sso"
+    },
+    {
+      "id": "authn-custom-relay-state-and-special-chars",
+      "force_authn": false,
+      "is_passive": false,
+      "set_name_id_policy": true,
+      "requested_authn_context": true,
+      "relay_state": "https://sp.example.com/books?page=2&sort=title+asc",
+      "idp_sso_url": "https://idp.example.com/sso?tenant=acme"
+    },
+    {
+      "id": "authn-multiple-authn-contexts",
+      "force_authn": false,
+      "is_passive": false,
+      "set_name_id_policy": true,
+      "requested_authn_context": [
+        "urn:federation:authentication:windows",
+        "urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport"
+      ],
+      "relay_state": "/secure",
+      "idp_sso_url": "https://idp.example.com/sso"
+    }
+  ]
+}

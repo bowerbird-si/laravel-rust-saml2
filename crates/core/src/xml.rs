@@ -4,13 +4,19 @@ use std::collections::HashSet;
 
 use roxmltree::{Attribute, Document, Node, NodeType, ParsingOptions};
 
-use crate::constants::{DEFAULT_MAX_PAYLOAD_BYTES, DEFAULT_MAX_XML_NODES, NS_XML};
+use crate::constants::{
+    DEFAULT_MAX_PAYLOAD_BYTES, DEFAULT_MAX_XML_NODES, MAX_XML_DEPTH, MAX_XML_NAMESPACE_COPIES, NS_XML,
+};
 use crate::error::{Result, Saml2Error};
 
 /// Parses an XML document with strict security controls:
 ///
 /// - Enforces `max_bytes` payload cap.
 /// - Unconditionally rejects `<!DOCTYPE` and `<!ENTITY` declarations (XXE / entity-expansion defense).
+/// - Rejects element nesting deeper than [`MAX_XML_DEPTH`] and documents whose namespace
+///   declarations would make the tree builder copy more than [`MAX_XML_NAMESPACE_COPIES`]
+///   in-scope bindings, before any tree is built (stack and quadratic-memory exhaustion defense).
+/// - Caps the tree at [`DEFAULT_MAX_XML_NODES`] nodes.
 /// - Unconditionally rejects non-XML-declaration processing instructions (`<?...?>`).
 /// - Unconditionally rejects duplicate `ID` (and `Id`/`id`/`xml:id`) attribute values across the
 ///   entire document (XML Signature Wrapping defense).
@@ -29,6 +35,8 @@ pub fn parse_strict_xml(xml: &str, max_bytes: usize) -> Result<Document<'_>> {
     {
         return Err(Saml2Error::DtdForbidden);
     }
+
+    prescan_structure(xml.as_bytes())?;
 
     let options = ParsingOptions {
         allow_dtd: false,
@@ -49,7 +57,25 @@ pub fn parse_strict_xml(xml: &str, max_bytes: usize) -> Result<Document<'_>> {
         }
 
         if node.is_element() {
+            // XML 1.0 Namespaces forbid `xmlns:p=""`; roxmltree accepts it and leaves `p:name`
+            // un-namespaced, which other parsers (and canonical output) disagree about.
+            if split_qname(element_qname(node)).0.is_some()
+                && node.tag_name().namespace().is_none_or(str::is_empty)
+            {
+                return Err(Saml2Error::InvalidXml(format!(
+                    "element prefix of `{}` is bound to an empty namespace",
+                    element_qname(node)
+                )));
+            }
             for attr in node.attributes() {
+                if attr.namespace().is_none_or(str::is_empty)
+                    && split_qname(attribute_qname(&doc, &attr)).0.is_some()
+                {
+                    return Err(Saml2Error::InvalidXml(format!(
+                        "attribute prefix of `{}` is bound to an empty namespace",
+                        attribute_qname(&doc, &attr)
+                    )));
+                }
                 if is_id_attribute(&attr) {
                     let val = attr.value();
                     if !seen_ids.insert(val) {
@@ -154,6 +180,21 @@ pub(crate) fn direct_children<'a, 'input>(
         .collect()
 }
 
+/// Fails with [`Saml2Error::Configuration`] when `value` contains a character that XML 1.0 can't
+/// represent at all, escaped or not (C0 controls other than tab/LF/CR, U+FFFE, U+FFFF). Used on
+/// every configured or caller-supplied value before it is written into generated XML.
+pub(crate) fn ensure_xml_chars(label: &str, value: &str) -> Result<()> {
+    let illegal = value
+        .chars()
+        .any(|c| (c < '\u{20}' && !matches!(c, '\t' | '\n' | '\r')) || matches!(c, '\u{FFFE}' | '\u{FFFF}'));
+    if illegal {
+        return Err(Saml2Error::Configuration(format!(
+            "`{label}` contains a character that is not allowed in XML"
+        )));
+    }
+    Ok(())
+}
+
 /// Escapes text for safe inclusion in an XML text node.
 #[must_use]
 pub fn escape_xml_text(input: &str) -> String {
@@ -200,4 +241,113 @@ fn contains_ascii_case_insensitive(haystack: &[u8], needle_lower: &[u8]) -> bool
             .zip(needle_lower)
             .all(|(a, b)| a.to_ascii_lowercase() == *b)
     })
+}
+
+/// Cheap lexical pre-scan that bounds element nesting depth and the namespace-inheritance work the
+/// tree builder would do, before `roxmltree` allocates anything.
+///
+/// `roxmltree` copies every in-scope namespace binding into each element that declares a new one,
+/// so `n` nested (or sibling-under-a-wide-parent) declarations cost `O(n²)` memory. This scan
+/// tracks an upper bound of that cost and the nesting depth. It is deliberately conservative: a
+/// malformed document it misreads is still rejected by the real parser afterwards.
+fn prescan_structure(xml: &[u8]) -> Result<()> {
+    // Per open element: number of namespace bindings in scope (upper bound).
+    let mut in_scope: Vec<usize> = Vec::new();
+    let mut copies: usize = 0;
+    let mut i = 0;
+    let len = xml.len();
+
+    while i < len {
+        if xml[i] != b'<' {
+            i += 1;
+            continue;
+        }
+        let rest = &xml[i..];
+        if rest.starts_with(b"<!--") {
+            i = skip_past(xml, i + 4, b"-->");
+            continue;
+        }
+        if rest.starts_with(b"<![CDATA[") {
+            i = skip_past(xml, i + 9, b"]]>");
+            continue;
+        }
+        if rest.starts_with(b"<?") {
+            i = skip_past(xml, i + 2, b"?>");
+            continue;
+        }
+        if rest.starts_with(b"<!") {
+            // DOCTYPE/ENTITY were rejected earlier; anything else is malformed for roxmltree.
+            i = skip_past(xml, i + 2, b">");
+            continue;
+        }
+        if rest.starts_with(b"</") {
+            in_scope.pop();
+            i = skip_past(xml, i + 2, b">");
+            continue;
+        }
+
+        // Start tag: walk to the closing `>` honouring quoted attribute values.
+        let mut j = i + 1;
+        let mut quote: Option<u8> = None;
+        let mut declared = 0usize;
+        let mut prev_ws = false;
+        let mut self_closing = false;
+        while j < len {
+            let b = xml[j];
+            match quote {
+                Some(q) => {
+                    if b == q {
+                        quote = None;
+                    }
+                }
+                None => {
+                    if b == b'"' || b == b'\'' {
+                        quote = Some(b);
+                    } else if b == b'>' {
+                        self_closing = j > i + 1 && xml[j - 1] == b'/';
+                        break;
+                    } else if prev_ws && xml[j..].starts_with(b"xmlns") {
+                        let after = xml.get(j + 5).copied();
+                        if matches!(after, Some(b':' | b'=' | b' ' | b'\t' | b'\r' | b'\n')) {
+                            declared += 1;
+                        }
+                    }
+                }
+            }
+            prev_ws = quote.is_none() && matches!(b, b' ' | b'\t' | b'\r' | b'\n');
+            j += 1;
+        }
+
+        let parent = in_scope.last().copied().unwrap_or(1);
+        let here = parent.saturating_add(declared);
+        if declared > 0 {
+            copies = copies.saturating_add(here);
+            if copies > MAX_XML_NAMESPACE_COPIES {
+                return Err(Saml2Error::XmlLimitExceeded(format!(
+                    "namespace declarations exceed the {MAX_XML_NAMESPACE_COPIES}-binding budget"
+                )));
+            }
+        }
+        if !self_closing {
+            in_scope.push(here);
+            if in_scope.len() > MAX_XML_DEPTH {
+                return Err(Saml2Error::XmlLimitExceeded(format!(
+                    "element nesting exceeds {MAX_XML_DEPTH} levels"
+                )));
+            }
+        }
+        i = j.saturating_add(1);
+    }
+    Ok(())
+}
+
+/// Returns the index just past the first `needle` at or after `from`, or the input length.
+fn skip_past(haystack: &[u8], from: usize, needle: &[u8]) -> usize {
+    if from >= haystack.len() {
+        return haystack.len();
+    }
+    haystack[from..]
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .map_or(haystack.len(), |pos| from + pos + needle.len())
 }

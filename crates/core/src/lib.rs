@@ -34,7 +34,8 @@ pub mod xmldsig;
 pub use binding::{
     HttpPostBinding, MAX_RELAY_STATE_BYTES, RedirectBindingParams, build_redirect_url, current_unix_secs,
     decode_redirect_payload, encode_redirect_payload, format_saml_timestamp, generate_saml_id,
-    parse_and_verify_redirect_query, parse_saml_timestamp, rfc3986_encode, validate_relay_state,
+    parse_and_verify_redirect_query, parse_saml_timestamp, rfc3986_encode, validate_endpoint_url,
+    validate_relay_state,
 };
 pub use c14n::{
     C14nMode, canonicalize_element_by_id, canonicalize_node, canonicalize_xml, parse_prefix_list,
@@ -43,7 +44,8 @@ pub use constants::{
     AC_PASSWORD_PROTECTED, BINDING_HTTP_POST, BINDING_HTTP_REDIRECT, C14N_EXCLUSIVE,
     C14N_EXCLUSIVE_WITH_COMMENTS, CM_BEARER, DEFAULT_CLOCK_SKEW, DEFAULT_MAX_INFLATED_BYTES,
     DEFAULT_MAX_PAYLOAD_BYTES, DEFAULT_MAX_XML_NODES, DEFAULT_METADATA_CACHE_SECONDS,
-    DEFAULT_METADATA_VALID_SECONDS, MAX_CLOCK_SKEW, NAMEID_EMAIL_ADDRESS, NAMEID_ENTITY, NAMEID_PERSISTENT,
+    DEFAULT_METADATA_VALID_SECONDS, MAX_CLOCK_SKEW, MAX_PREFIX_LIST_ENTRIES, MAX_XML_DEPTH,
+    MAX_XML_NAMESPACE_COPIES, MIN_C14N_OUTPUT_BUDGET, NAMEID_EMAIL_ADDRESS, NAMEID_ENTITY, NAMEID_PERSISTENT,
     NAMEID_TRANSIENT, NAMEID_UNSPECIFIED, NS_DS, NS_EXC_C14N, NS_MD, NS_SAML, NS_SAMLP, NS_XENC, NS_XML,
     STATUS_REQUESTER, STATUS_RESPONDER, STATUS_SUCCESS, TRANSFORM_ENVELOPED_SIGNATURE,
 };

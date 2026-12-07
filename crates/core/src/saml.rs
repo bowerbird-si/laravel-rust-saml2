@@ -10,7 +10,7 @@ use roxmltree::Node;
 
 use crate::binding::{
     HttpPostBinding, build_redirect_url, current_unix_secs, format_saml_timestamp, generate_saml_id,
-    parse_and_verify_redirect_query, parse_saml_timestamp,
+    parse_and_verify_redirect_query, parse_saml_timestamp, validate_endpoint_url,
 };
 use crate::constants::{
     AC_PASSWORD_PROTECTED, BINDING_HTTP_POST, BINDING_HTTP_REDIRECT, CM_BEARER, DEFAULT_CLOCK_SKEW,
@@ -20,7 +20,10 @@ use crate::constants::{
 use crate::crypto::{DigestAlgorithm, SignatureAlgorithm, SigningKey, X509Certificate};
 use crate::error::{Result, Saml2Error};
 use crate::metadata::{IdpMetadata, build_sp_metadata};
-use crate::xml::{direct_children, escape_xml_attr, escape_xml_text, parse_strict_xml, strict_element_text};
+use crate::xml::{
+    direct_children, ensure_xml_chars, escape_xml_attr, escape_xml_text, parse_strict_xml,
+    strict_element_text,
+};
 use crate::xmldsig::{sign_enveloped_xml, verify_enveloped_signature};
 
 /// Service Provider (SP) identity, endpoints, and optional signing credentials.
@@ -72,6 +75,12 @@ impl SpConfig {
                 "SP `acs_url` must not be empty".to_owned(),
             ));
         }
+        ensure_xml_chars("sp.entity_id", &self.entity_id)?;
+        ensure_xml_chars("sp.acs_url", &self.acs_url)?;
+        ensure_xml_chars("sp.acs_binding", &self.acs_binding)?;
+        ensure_xml_chars("sp.sls_url", self.sls_url.as_deref().unwrap_or(""))?;
+        ensure_xml_chars("sp.sls_binding", &self.sls_binding)?;
+        ensure_xml_chars("sp.name_id_format", &self.name_id_format)?;
         Ok(())
     }
 }
@@ -161,6 +170,13 @@ impl IdpConfig {
                 "IdP `certificates` must contain at least one X.509 certificate".to_owned(),
             ));
         }
+        ensure_xml_chars("idp.entity_id", &self.entity_id)?;
+        ensure_xml_chars("idp.sso_url", &self.sso_url)?;
+        ensure_xml_chars("idp.slo_url", self.slo_url.as_deref().unwrap_or(""))?;
+        ensure_xml_chars(
+            "idp.slo_response_url",
+            self.slo_response_url.as_deref().unwrap_or(""),
+        )?;
         Ok(())
     }
 }
@@ -231,6 +247,13 @@ pub struct SecurityConfig {
     pub max_payload_bytes: usize,
     /// Maximum inflated XML size for HTTP-Redirect DEFLATE streams (default 512 KiB).
     pub max_inflated_bytes: usize,
+    /// Accept plain `http://` SP and IdP endpoint URLs on non-loopback hosts (default `false`;
+    /// `localhost`, `127.0.0.1` and `::1` are always accepted over `http`).
+    pub allow_insecure_http_endpoints: bool,
+    /// Accept several `<saml:Attribute>` elements with the same `Name` (or `FriendlyName`) and
+    /// merge their values (default `false`: such an assertion is rejected, matching
+    /// `OneLogin\Saml2` `security.allowRepeatAttributeName`).
+    pub allow_repeat_attribute_name: bool,
 }
 
 impl Default for SecurityConfig {
@@ -253,6 +276,8 @@ impl Default for SecurityConfig {
             requested_authn_context: RequestedAuthnContext::Default,
             max_payload_bytes: DEFAULT_MAX_PAYLOAD_BYTES,
             max_inflated_bytes: DEFAULT_MAX_INFLATED_BYTES,
+            allow_insecure_http_endpoints: false,
+            allow_repeat_attribute_name: false,
         }
     }
 }
@@ -339,10 +364,27 @@ impl Saml2ClientConfig {
     }
 
     /// Validates all SP, IdP, and security configuration invariants.
+    ///
+    /// Every endpoint URL (SP ACS/SLS, IdP SSO/SLO/SLO response) must be an absolute `https` URL
+    /// (see [`validate_endpoint_url`]); `http` is accepted for loopback hosts, or everywhere when
+    /// [`SecurityConfig::allow_insecure_http_endpoints`] is set.
     pub fn validate(&self) -> Result<()> {
         self.sp.validate()?;
         self.idp.validate()?;
         self.security.validate()?;
+
+        let insecure = self.security.allow_insecure_http_endpoints;
+        validate_endpoint_url(&self.sp.acs_url, "sp.acs_url", insecure)?;
+        if let Some(ref sls) = self.sp.sls_url {
+            validate_endpoint_url(sls, "sp.sls_url", insecure)?;
+        }
+        validate_endpoint_url(&self.idp.sso_url, "idp.sso_url", insecure)?;
+        if let Some(ref slo) = self.idp.slo_url {
+            validate_endpoint_url(slo, "idp.slo_url", insecure)?;
+        }
+        if let Some(ref slo_resp) = self.idp.slo_response_url {
+            validate_endpoint_url(slo_resp, "idp.slo_response_url", insecure)?;
+        }
 
         let needs_sp_key = self.security.authn_requests_signed
             || self.security.logout_requests_signed
@@ -352,6 +394,15 @@ impl Saml2ClientConfig {
             return Err(Saml2Error::Configuration(
                 "SP `private_key` is required when request/response/metadata signing is enabled".to_owned(),
             ));
+        }
+        if needs_sp_key
+            && let Some(ref key) = self.sp.private_key
+            && !key.supports(self.security.signature_algorithm)
+        {
+            return Err(Saml2Error::Configuration(format!(
+                "SP `private_key` cannot sign with `{}`",
+                self.security.signature_algorithm.uri()
+            )));
         }
 
         Ok(())
@@ -565,6 +616,26 @@ impl Saml2Client {
     ///
     /// PHP equivalent: `Slides\Saml2\Auth::login()` / `OneLogin\Saml2\AuthnRequest`.
     pub fn build_authn_request(&self, options: &AuthnRequestOptions) -> Result<AuthnRequestResult> {
+        ensure_xml_chars("request_id", options.request_id.as_deref().unwrap_or(""))?;
+        ensure_xml_chars(
+            "name_id_value_req",
+            options.name_id_value_req.as_deref().unwrap_or(""),
+        )?;
+        if let Some(ref org) = self.config.organization {
+            ensure_xml_chars("organization.display_name", &org.display_name)?;
+        }
+        if let RequestedAuthnContext::Exact(ref contexts)
+        | RequestedAuthnContext::Custom { ref contexts, .. } = self.config.security.requested_authn_context
+        {
+            for ctx in contexts {
+                ensure_xml_chars("requested_authn_context", ctx)?;
+            }
+        }
+        if let RequestedAuthnContext::Custom { ref comparison, .. } =
+            self.config.security.requested_authn_context
+        {
+            ensure_xml_chars("requested_authn_context.comparison", comparison)?;
+        }
         let id = match options.request_id {
             Some(ref explicit) if !explicit.is_empty() => explicit.clone(),
             _ => generate_saml_id()?,
@@ -987,6 +1058,22 @@ impl Saml2Client {
             skew,
         )?;
 
+        // An unsolicited response must not carry a (signed) SubjectConfirmationData InResponseTo
+        // either: that assertion was issued for some other SP-initiated login and is being
+        // replayed as IdP-initiated. The Response-level attribute alone may be unsigned.
+        if expected_in_response_to.is_none()
+            && self
+                .config
+                .security
+                .reject_unsolicited_responses_with_in_response_to
+            && sc_in_response_to.is_some()
+        {
+            return Err(Saml2Error::InvalidInResponseTo {
+                expected: "none (unsolicited response)".to_owned(),
+                actual: sc_in_response_to,
+            });
+        }
+
         // <saml:Conditions> (required, validates NotBefore, NotOnOrAfter, AudienceRestriction).
         let cond_not_on_or_after =
             validate_conditions(assertion, &self.config.sp.entity_id, now_unix_secs, skew)?;
@@ -1027,11 +1114,18 @@ impl Saml2Client {
                     values.push(val);
                 }
 
+                let allow_repeat = self.config.security.allow_repeat_attribute_name;
+                if !allow_repeat && attributes.contains_key(attr_name) {
+                    return Err(Saml2Error::DuplicateAttributeName(attr_name.to_owned()));
+                }
                 attributes
                     .entry(attr_name.to_owned())
                     .or_default()
                     .extend(values.iter().cloned());
                 if let Some(fname) = friendly_name {
+                    if !allow_repeat && friendly_attributes.contains_key(fname) {
+                        return Err(Saml2Error::DuplicateAttributeName(fname.to_owned()));
+                    }
                     friendly_attributes
                         .entry(fname.to_owned())
                         .or_default()
@@ -1061,6 +1155,16 @@ impl Saml2Client {
     ///
     /// PHP equivalent: `Slides\Saml2\Auth::logout()` / `OneLogin\Saml2\LogoutRequest`.
     pub fn build_logout_request(&self, options: &LogoutRequestOptions) -> Result<LogoutRequestResult> {
+        for (label, value) in [
+            ("name_id", &options.name_id),
+            ("name_id_format", &options.name_id_format),
+            ("name_id_name_qualifier", &options.name_id_name_qualifier),
+            ("name_id_sp_name_qualifier", &options.name_id_sp_name_qualifier),
+            ("session_index", &options.session_index),
+            ("request_id", &options.request_id),
+        ] {
+            ensure_xml_chars(label, value.as_deref().unwrap_or(""))?;
+        }
         let slo_url = self
             .config
             .idp
@@ -1204,6 +1308,9 @@ impl Saml2Client {
         response_id: Option<&str>,
         issue_instant_unix: i64,
     ) -> Result<LogoutResponseResult> {
+        ensure_xml_chars("in_response_to", in_response_to)?;
+        ensure_xml_chars("status_code", status_code.unwrap_or(""))?;
+        ensure_xml_chars("response_id", response_id.unwrap_or(""))?;
         let slo_resp_url = self
             .config
             .idp
@@ -1538,6 +1645,25 @@ fn validate_response_status(response: Node<'_, '_>) -> Result<()> {
         .ok_or_else(|| {
             Saml2Error::InvalidXml("`<samlp:StatusCode>` is missing `Value` attribute".to_owned())
         })?;
+
+    // A top-level Success must not carry a non-Success second-level status.
+    if value == STATUS_SUCCESS {
+        for nested in codes[0].descendants().skip(1).filter(Node::is_element) {
+            let is_status_code =
+                nested.tag_name().namespace() == Some(NS_SAMLP) && nested.tag_name().name() == "StatusCode";
+            let nested_value = nested.attribute("Value").unwrap_or("");
+            if !is_status_code || nested_value != STATUS_SUCCESS {
+                return Err(Saml2Error::StatusNotSuccess {
+                    status_code: if is_status_code {
+                        nested_value.to_owned()
+                    } else {
+                        value.to_owned()
+                    },
+                    status_message: None,
+                });
+            }
+        }
+    }
 
     if value != STATUS_SUCCESS {
         let msg = direct_children(status, NS_SAMLP, "StatusMessage")

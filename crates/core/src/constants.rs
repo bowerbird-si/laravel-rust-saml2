@@ -59,6 +59,18 @@ pub const DEFAULT_MAX_PAYLOAD_BYTES: usize = 256 * 1024;
 pub const DEFAULT_MAX_INFLATED_BYTES: usize = 512 * 1024;
 /// Maximum XML tree node count accepted by the strict XML parser.
 pub const DEFAULT_MAX_XML_NODES: u32 = 50_000;
+/// Maximum element nesting depth accepted by the strict XML parser (stack-exhaustion defense).
+///
+/// Real SAML 2.0 responses nest about 10 levels deep and federation metadata about 12.
+pub const MAX_XML_DEPTH: usize = 64;
+/// Maximum number of in-scope namespace bindings the strict XML parser lets the underlying
+/// tree builder copy across the whole document (quadratic namespace-inheritance defense).
+pub const MAX_XML_NAMESPACE_COPIES: usize = 262_144;
+/// Maximum number of tokens accepted in an `InclusiveNamespaces/@PrefixList`.
+pub const MAX_PREFIX_LIST_ENTRIES: usize = 64;
+/// Minimum canonical-output budget in bytes for one Exclusive C14N run (the effective cap is the
+/// larger of this and four times the source document size).
+pub const MIN_C14N_OUTPUT_BUDGET: usize = 4 * 1024 * 1024;
 /// Default allowed clock skew (180 seconds, matching `OneLogin\Saml2\Constants::ALLOWED_CLOCK_DRIFT`).
 pub const DEFAULT_CLOCK_SKEW: Duration = Duration::from_secs(180);
 /// Hard upper bound on allowed clock skew (600 seconds / 10 minutes).

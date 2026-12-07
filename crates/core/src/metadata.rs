@@ -1,6 +1,6 @@
 //! SAML 2.0 Service Provider metadata generation and Identity Provider metadata parsing.
 
-use crate::binding::{current_unix_secs, format_saml_timestamp};
+use crate::binding::{current_unix_secs, format_saml_timestamp, validate_endpoint_url};
 use crate::constants::{
     BINDING_HTTP_REDIRECT, DEFAULT_MAX_PAYLOAD_BYTES, DEFAULT_METADATA_CACHE_SECONDS,
     DEFAULT_METADATA_VALID_SECONDS, NS_DS, NS_MD, NS_SAMLP,
@@ -8,7 +8,10 @@ use crate::constants::{
 use crate::crypto::X509Certificate;
 use crate::error::{Result, Saml2Error};
 use crate::saml::{ContactPerson, OrganizationInfo, Saml2ClientConfig};
-use crate::xml::{direct_children, escape_xml_attr, escape_xml_text, parse_strict_xml, strict_element_text};
+use crate::xml::{
+    direct_children, ensure_xml_chars, escape_xml_attr, escape_xml_text, parse_strict_xml,
+    strict_element_text,
+};
 use crate::xmldsig::sign_enveloped_xml;
 
 /// A single SAML 2.0 metadata service endpoint (`SingleSignOnService` or `SingleLogoutService`).
@@ -133,10 +136,10 @@ pub fn parse_idp_metadata_with_options(xml: &str, options: &IdpMetadataParseOpti
         .attribute("WantAuthnRequestsSigned")
         .is_some_and(|v| v == "true" || v == "1");
 
-    let sso_services = parse_endpoints(idp_desc, "SingleSignOnService");
+    let sso_services = parse_endpoints(idp_desc, "SingleSignOnService")?;
     let sso_service = select_endpoint(&sso_services, &options.desired_sso_binding);
 
-    let slo_services = parse_endpoints(idp_desc, "SingleLogoutService");
+    let slo_services = parse_endpoints(idp_desc, "SingleLogoutService")?;
     let slo_service = select_endpoint(&slo_services, &options.desired_slo_binding);
 
     let mut signing_certificates = Vec::new();
@@ -196,27 +199,39 @@ pub fn parse_idp_metadata_with_options(xml: &str, options: &IdpMetadataParseOpti
     })
 }
 
-fn parse_endpoints(idp_desc: roxmltree::Node<'_, '_>, local_name: &str) -> Vec<MetadataEndpoint> {
-    direct_children(idp_desc, NS_MD, local_name)
-        .into_iter()
-        .filter_map(|ep| {
-            let binding = ep.attribute("Binding")?.trim();
-            let location = ep.attribute("Location")?.trim();
-            if binding.is_empty() || location.is_empty() {
-                return None;
-            }
-            let response_location = ep
-                .attribute("ResponseLocation")
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(ToOwned::to_owned);
-            Some(MetadataEndpoint {
-                binding: binding.to_owned(),
-                location: location.to_owned(),
-                response_location,
-            })
-        })
-        .collect()
+/// Collects `<md:{local_name}>` endpoints. Entries missing `Binding` or `Location` are skipped
+/// (as in PHP); a `Location`/`ResponseLocation` that is not an absolute `http(s)` URL rejects the
+/// whole document, so a `javascript:` or `data:` endpoint never reaches a redirect or form.
+/// `https` itself is enforced later by [`Saml2ClientConfig::validate`].
+fn parse_endpoints(idp_desc: roxmltree::Node<'_, '_>, local_name: &str) -> Result<Vec<MetadataEndpoint>> {
+    let mut endpoints = Vec::new();
+    for ep in direct_children(idp_desc, NS_MD, local_name) {
+        let (Some(binding), Some(location)) = (ep.attribute("Binding"), ep.attribute("Location")) else {
+            continue;
+        };
+        let (binding, location) = (binding.trim(), location.trim());
+        if binding.is_empty() || location.is_empty() {
+            continue;
+        }
+        let response_location = ep
+            .attribute("ResponseLocation")
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned);
+        for url in std::iter::once(location).chain(response_location.as_deref()) {
+            validate_endpoint_url(url, local_name, true).map_err(|_| {
+                Saml2Error::InvalidMetadata(format!(
+                    "`<md:{local_name}>` has an invalid endpoint URL `{url}`"
+                ))
+            })?;
+        }
+        endpoints.push(MetadataEndpoint {
+            binding: binding.to_owned(),
+            location: location.to_owned(),
+            response_location,
+        });
+    }
+    Ok(endpoints)
 }
 
 fn select_endpoint(endpoints: &[MetadataEndpoint], desired_binding: &str) -> Option<MetadataEndpoint> {
@@ -249,6 +264,22 @@ pub fn build_sp_metadata_at(
     metadata_id: Option<&str>,
 ) -> Result<String> {
     config.sp.validate()?;
+    ensure_xml_chars("metadata_id", metadata_id.unwrap_or(""))?;
+    if let Some(ref org) = config.organization {
+        for (label, value) in [
+            ("organization.lang", &org.lang),
+            ("organization.name", &org.name),
+            ("organization.display_name", &org.display_name),
+            ("organization.url", &org.url),
+        ] {
+            ensure_xml_chars(label, value)?;
+        }
+    }
+    for contact in &config.contacts {
+        ensure_xml_chars("contact.contact_type", &contact.contact_type)?;
+        ensure_xml_chars("contact.given_name", &contact.given_name)?;
+        ensure_xml_chars("contact.email_address", &contact.email_address)?;
+    }
 
     let mut entity_attrs = String::new();
     if let Some(id) = metadata_id {

@@ -7,7 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use roxmltree::{Node, NodeId, NodeType};
 
-use crate::constants::{C14N_EXCLUSIVE, C14N_EXCLUSIVE_WITH_COMMENTS};
+use crate::constants::{
+    C14N_EXCLUSIVE, C14N_EXCLUSIVE_WITH_COMMENTS, MAX_PREFIX_LIST_ENTRIES, MAX_XML_DEPTH,
+    MIN_C14N_OUTPUT_BUDGET,
+};
 use crate::error::{Result, Saml2Error};
 use crate::xml::{attribute_qname, element_qname, parse_strict_xml_default, split_qname};
 
@@ -46,7 +49,11 @@ impl C14nMode {
 /// - `inclusive_prefixes` is the optional `InclusiveNamespaces/@PrefixList` list of prefixes
 ///   (where `"#default"` refers to the default namespace `""`).
 /// - `excluded_nodes` lists element [`NodeId`]s whose subtrees are omitted (used by the XML-DSig
-///   `enveloped-signature` transform to exclude `<ds:Signature>`).
+///   `enveloped-signature` transform to exclude exactly the `<ds:Signature>` being verified).
+///
+/// Bounded: nesting deeper than [`MAX_XML_DEPTH`], a PrefixList longer than
+/// [`MAX_PREFIX_LIST_ENTRIES`], or canonical output larger than the greater of
+/// [`MIN_C14N_OUTPUT_BUDGET`] and four times the source document is rejected.
 pub fn canonicalize_node(
     node: Node<'_, '_>,
     mode: C14nMode,
@@ -59,16 +66,26 @@ pub fn canonicalize_node(
         ));
     }
 
-    let mut out = String::new();
-    let rendered_ns: BTreeMap<String, String> = BTreeMap::new();
-    render_element(
-        node,
+    if inclusive_prefixes.len() > MAX_PREFIX_LIST_ENTRIES {
+        return Err(Saml2Error::Canonicalization(format!(
+            "InclusiveNamespaces PrefixList has more than {MAX_PREFIX_LIST_ENTRIES} entries"
+        )));
+    }
+
+    let budget = node
+        .document()
+        .input_text()
+        .len()
+        .saturating_mul(4)
+        .max(MIN_C14N_OUTPUT_BUDGET);
+    let ctx = RenderCtx {
         mode,
         inclusive_prefixes,
         excluded_nodes,
-        &rendered_ns,
-        &mut out,
-    )?;
+        budget,
+    };
+    let mut out = String::new();
+    render_element(node, &ctx, None, 1, &mut out)?;
     Ok(out.into_bytes())
 }
 
@@ -114,16 +131,50 @@ pub fn parse_prefix_list(raw: &str) -> Vec<&str> {
     raw.split_ascii_whitespace().filter(|s| !s.is_empty()).collect()
 }
 
-fn render_element(
-    node: Node<'_, '_>,
+/// Namespace declarations rendered on one output element, chained to its nearest output ancestor.
+///
+/// Children borrow their parent's scope instead of cloning a map, so canonicalization stays linear
+/// in the number of elements even when an ancestor renders thousands of declarations.
+struct NsScope<'p, 'a> {
+    parent: Option<&'p NsScope<'p, 'a>>,
+    rendered: BTreeMap<&'a str, &'a str>,
+}
+
+impl<'a> NsScope<'_, 'a> {
+    /// The URI most recently rendered for `prefix` by this element or an output ancestor.
+    fn lookup(&self, prefix: &str) -> Option<&'a str> {
+        let mut scope = Some(self);
+        while let Some(s) = scope {
+            if let Some(uri) = s.rendered.get(prefix) {
+                return Some(uri);
+            }
+            scope = s.parent;
+        }
+        None
+    }
+}
+
+struct RenderCtx<'x> {
     mode: C14nMode,
-    inclusive_prefixes: &[&str],
-    excluded_nodes: &[NodeId],
-    parent_rendered_ns: &BTreeMap<String, String>,
+    inclusive_prefixes: &'x [&'x str],
+    excluded_nodes: &'x [NodeId],
+    budget: usize,
+}
+
+fn render_element<'a>(
+    node: Node<'a, '_>,
+    ctx: &RenderCtx<'_>,
+    parent_scope: Option<&NsScope<'_, 'a>>,
+    depth: usize,
     out: &mut String,
 ) -> Result<()> {
-    if excluded_nodes.contains(&node.id()) {
+    if ctx.excluded_nodes.contains(&node.id()) {
         return Ok(());
+    }
+    if depth > MAX_XML_DEPTH {
+        return Err(Saml2Error::XmlLimitExceeded(format!(
+            "canonicalization nesting exceeds {MAX_XML_DEPTH} levels"
+        )));
     }
 
     let doc = node.document();
@@ -157,48 +208,49 @@ fn render_element(
         attrs.push((ns_uri, attr.name(), attr_qn, attr.value()));
     }
 
-    for &inc in inclusive_prefixes {
+    // InclusiveNamespaces PrefixList: these prefixes follow inclusive Canonical XML rules, i.e.
+    // they are rendered whenever in scope, visibly utilized or not. `xml` and `xmlns` are never
+    // rendered as namespace declarations.
+    for &inc in ctx.inclusive_prefixes {
         if inc == "#default" {
             utilized.insert("");
-        } else if inc != "xml" && !inc.is_empty() {
+        } else if inc != "xml" && inc != "xmlns" && !inc.is_empty() {
             utilized.insert(inc);
         }
     }
 
-    // 2. Determine namespace declarations to render on this element and update inherited state.
-    let mut child_rendered_ns = parent_rendered_ns.clone();
-    let mut ns_to_emit: Vec<(&str, &str)> = Vec::new();
+    // 2. Determine namespace declarations to render on this element (only those that differ from
+    //    what the nearest output ancestor rendered).
+    let mut scope = NsScope {
+        parent: parent_scope,
+        rendered: BTreeMap::new(),
+    };
+    let inherited = |prefix: &str| parent_scope.and_then(|p| p.lookup(prefix));
 
     for prefix in utilized {
         if prefix.is_empty() {
             let current_uri = node.lookup_namespace_uri(None).unwrap_or("");
-            let prev_uri = parent_rendered_ns.get("").map(String::as_str).unwrap_or("");
+            let prev_uri = inherited("").unwrap_or("");
             if current_uri != prev_uri {
-                ns_to_emit.push(("", current_uri));
-                child_rendered_ns.insert(String::new(), current_uri.to_owned());
+                scope.rendered.insert("", current_uri);
             }
         } else if let Some(current_uri) = node.lookup_namespace_uri(Some(prefix))
             && !current_uri.is_empty()
+            && inherited(prefix) != Some(current_uri)
         {
-            let prev_uri = parent_rendered_ns.get(prefix).map(String::as_str);
-            if prev_uri != Some(current_uri) {
-                ns_to_emit.push((prefix, current_uri));
-                child_rendered_ns.insert(prefix.to_owned(), current_uri.to_owned());
-            }
+            scope.rendered.insert(prefix, current_uri);
         }
     }
-
-    // `utilized` is a BTreeSet<&str>, so `ns_to_emit` is already sorted with "" (default xmlns)
-    // first, followed by prefixes in lexicographical UTF-8 / codepoint order.
 
     // 3. Sort attributes by (namespace_uri, local_name) where absent namespace is "".
     attrs.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
 
-    // 4. Emit opening tag, namespace bindings, attributes, children, and expanded closing tag.
+    // 4. Emit opening tag, namespace bindings (BTreeMap order: "" first, then prefixes in
+    //    codepoint order), attributes, children, and expanded closing tag.
     out.push('<');
     out.push_str(qname);
 
-    for (prefix, uri) in ns_to_emit {
+    for (prefix, uri) in &scope.rendered {
         if prefix.is_empty() {
             out.push_str(" xmlns=\"");
         } else {
@@ -219,21 +271,15 @@ fn render_element(
     }
 
     out.push('>');
+    check_budget(out, ctx.budget)?;
 
     for child in node.children() {
-        if excluded_nodes.contains(&child.id()) {
+        if ctx.excluded_nodes.contains(&child.id()) {
             continue;
         }
         match child.node_type() {
             NodeType::Element => {
-                render_element(
-                    child,
-                    mode,
-                    inclusive_prefixes,
-                    excluded_nodes,
-                    &child_rendered_ns,
-                    out,
-                )?;
+                render_element(child, ctx, Some(&scope), depth + 1, out)?;
             }
             NodeType::Text => {
                 if let Some(text) = child.text() {
@@ -241,7 +287,7 @@ fn render_element(
                 }
             }
             NodeType::Comment => {
-                if mode == C14nMode::ExclusiveWithComments
+                if ctx.mode == C14nMode::ExclusiveWithComments
                     && let Some(comment) = child.text()
                 {
                     out.push_str("<!--");
@@ -259,7 +305,17 @@ fn render_element(
     out.push_str("</");
     out.push_str(qname);
     out.push('>');
+    check_budget(out, ctx.budget)
+}
 
+/// Exclusive C14N can amplify input (an unused ancestor declaration with a long URI is re-rendered
+/// on every element that uses it), so the canonical output is capped.
+fn check_budget(out: &str, budget: usize) -> Result<()> {
+    if out.len() > budget {
+        return Err(Saml2Error::XmlLimitExceeded(format!(
+            "canonical output exceeds {budget} bytes"
+        )));
+    }
     Ok(())
 }
 

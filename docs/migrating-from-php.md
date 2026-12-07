@@ -40,6 +40,18 @@ BookStack's `Saml2Service` calls to `laravel-rust-saml2`.
    typed errors (`EncryptedAssertionUnsupported`, `EncryptedNameIdUnsupported`).
 6. **Validated `RelayState`:** `Saml2User::intended_url()` requires an explicit allowed-origins
    slice and rejects protocol-relative URLs, non-HTTP(S) schemes, and untrusted hosts.
-7. **Application-owned routes and tenants:** `laravel-rust-saml2` does not install Eloquent tenant
+7. **HTTPS endpoints:** `SAML2_SP_ACS_URL`, `SAML2_SP_SLS_URL`, `SAML2_IDP_SSO`, `SAML2_IDP_SLO` and
+   endpoints read from IdP metadata must be absolute `https://` URLs. Plain `http` works for
+   `localhost`; elsewhere set `SAML2_ALLOW_INSECURE_HTTP=true` (or
+   `SecurityConfig::allow_insecure_http_endpoints`) for development only.
+8. **Exclusive C14N signatures only:** the IdP must sign with the `enveloped-signature` and
+   `xml-exc-c14n#` transforms, which every mainstream IdP does. Inclusive C14N, XPath and XSLT
+   transforms are rejected.
+9. **Unsolicited responses carrying `InResponseTo`:** with `allow_unsolicited_responses` on, PHP
+   accepts an assertion issued for another login; Rust rejects it
+   (`reject_unsolicited_responses_with_in_response_to`, default `true`).
+10. **Repeated attribute names** fail like PHP's default (`allowRepeatAttributeName = false`); set
+    `SecurityConfig::allow_repeat_attribute_name` to merge them.
+11. **Application-owned routes and tenants:** `laravel-rust-saml2` does not install Eloquent tenant
    migrations or built-in routes. Construct per-tenant `Saml2Client` instances from your own store
    or use `Saml2ServiceProvider::with_config()`.

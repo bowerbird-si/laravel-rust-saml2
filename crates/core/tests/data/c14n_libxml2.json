@@ -1,0 +1,2552 @@
+{
+    "generator": "c14n_libxml2.php",
+    "php": "8.5.12",
+    "libxml": "2.9.14",
+    "cases": [
+        {
+            "xml": "<a:e0 xmlns:a=\"urn:c\"><a:e0 xmlns=\"urn:d0\" a:at3=\"\" ID=\"id671829\"></a:e0><!----></a:e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<a:e0 xmlns:a=\"urn:c\"><a:e0 ID=\"id671829\" a:at3=\"\"></a:e0><!----></a:e0>"
+        },
+        {
+            "xml": "<b:e2 xmlns:b=\"urn:x?y=1\" b:at0=\"&quot;\"></b:e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<b:e2 xmlns:b=\"urn:x?y=1\" b:at0=\"&quot;\"></b:e2>"
+        },
+        {
+            "xml": "<x:e1 xmlns:x=\"urn:a\" xmlns=\"urn:d1\" x:at3=\"\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<x:e1 xmlns:x=\"urn:a\" x:at3=\"\"></x:e1>"
+        },
+        {
+            "xml": "<e1 xmlns:b=\"urn:x?y=1\" xmlns=\"urn:d0\" xml:space=\"&gt;é\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "b",
+                "c",
+                "ds",
+                "x",
+                "#default"
+            ],
+            "expected": "<e1 xmlns=\"urn:d0\" xmlns:b=\"urn:x?y=1\" xml:space=\">é\"></e1>"
+        },
+        {
+            "xml": "<b:e1 xmlns:b=\"urn:b\" at3=\"&#10;é&quot;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e1 xmlns:b=\"urn:b\" at3=\"&#xA;é&quot;\"></b:e1>"
+        },
+        {
+            "xml": "<e3 at3=\"\"><!--é\"&#13;--></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 at3=\"\"><!--é\"&#13;--></e3>"
+        },
+        {
+            "xml": "<e2 xmlns:x=\"urn:x?y=1\" x:at1=\"&#9;&quot;\"><!----></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 xmlns:x=\"urn:x?y=1\" x:at1=\"&#x9;&quot;\"></e2>"
+        },
+        {
+            "xml": "<b:e2 xmlns:a=\"urn:x?y=1\" xmlns:b=\"urn:a\" xmlns=\"urn:d1\" b:at1=\"\"></b:e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "c",
+                "saml",
+                "zz"
+            ],
+            "expected": "<b:e2 xmlns:a=\"urn:x?y=1\" xmlns:b=\"urn:a\" b:at1=\"\"></b:e2>"
+        },
+        {
+            "xml": "<e2 at0=\"&quot;&quot;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "ds"
+            ],
+            "expected": "<e2 at0=\"&quot;&quot;\"></e2>"
+        },
+        {
+            "xml": "<e3 at0=\" \"><!--&lt;\n--><e2 at0=\"é\"/></e3>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 at0=\"é\"></e2>"
+        },
+        {
+            "xml": "<e1 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:ds=\"urn:b\" at3=\"&amp;\" at1=\"é&quot;\">&gt;\t&lt;𝄞'</e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 at1=\"é&quot;\" at3=\"&amp;\">&gt;\t&lt;𝄞'</e1>"
+        },
+        {
+            "xml": "<e2 xmlns:c=\"urn:a\" at1=\"&#13;\" ID=\"id37249\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 ID=\"id37249\" at1=\"&#xD;\"></e2>"
+        },
+        {
+            "xml": "<e1 xmlns:c=\"urn:c\" xml:base=\"&gt;\" at3=\"\" xml:space=\"\"><e1 c:at3=\"&#10; \"></e1>hello&gt;&#13;</e1>",
+            "idx": 1,
+            "wc": true,
+            "pl": [
+                "b",
+                "ds",
+                "x",
+                "zz"
+            ],
+            "expected": "<e1 xmlns:c=\"urn:c\" c:at3=\"&#xA; \"></e1>"
+        },
+        {
+            "xml": "<e1 xmlns=\"urn:d0\" at2=\"&lt;&lt;v\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "c",
+                "ds"
+            ],
+            "expected": "<e1 xmlns=\"urn:d0\" at2=\"&lt;&lt;v\"></e1>"
+        },
+        {
+            "xml": "<e1 xmlns:b=\"urn:x?y=1\" b:at2=\"'é&lt;\" at2=\"v \" ID=\"id206018\"><c:e1 xmlns:c=\"urn:a\" c:at2=\"é\" xml:base=\"&lt;é\" xml:space=\"v&amp;\"><!--&#13;&lt;&amp;--></c:e1></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 xmlns:b=\"urn:x?y=1\" ID=\"id206018\" at2=\"v \" b:at2=\"'é&lt;\"><c:e1 xmlns:c=\"urn:a\" xml:base=\"&lt;é\" xml:space=\"v&amp;\" c:at2=\"é\"><!--&#13;&lt;&amp;--></c:e1></e1>"
+        },
+        {
+            "xml": "<e2 xmlns:a=\"urn:a\" at0=\"\"></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "b",
+                "c",
+                "x"
+            ],
+            "expected": "<e2 at0=\"\"></e2>"
+        },
+        {
+            "xml": "<e3 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:x=\"urn:c\" at0=\"\" ds:at1=\"'\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" at0=\"\" ds:at1=\"'\"></e3>"
+        },
+        {
+            "xml": "<saml:e1 xmlns:saml=\"urn:a\" saml:at3=\"&gt;\"></saml:e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<saml:e1 xmlns:saml=\"urn:a\" saml:at3=\">\"></saml:e1>"
+        },
+        {
+            "xml": "<c:e3 xmlns:c=\"urn:a\" xmlns=\"urn:d2\" ID=\"id622636\"><c:e3 xmlns:x=\"urn:x?y=1\" xmlns:b=\"urn:x?y=1\" at2=\"'v\">\n\"</c:e3></c:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<c:e3 xmlns:c=\"urn:a\" ID=\"id622636\"><c:e3 at2=\"'v\">\n\"</c:e3></c:e3>"
+        },
+        {
+            "xml": "<saml:e0 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" saml:at2=\"v\"><![CDATA[x<y&z]]></saml:e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "ds",
+                "saml",
+                "#default",
+                "zz"
+            ],
+            "expected": "<saml:e0 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" saml:at2=\"v\">x&lt;y&amp;z</saml:e0>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:a\" xmlns=\"urn:d2\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d2\"></e1>"
+        },
+        {
+            "xml": "<e0 at1=\"&#9;\" at0=\"&#9;'&amp;\"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "c",
+                "ds",
+                "zz"
+            ],
+            "expected": "<e0 at0=\"&#x9;'&amp;\" at1=\"&#x9;\"></e0>"
+        },
+        {
+            "xml": "<e3 at1=\"&#13;\" at0=\"&lt;\" ID=\"id177964\"></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 ID=\"id177964\" at0=\"&lt;\" at1=\"&#xD;\"></e3>"
+        },
+        {
+            "xml": "<saml:e1 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:b=\"urn:x?y=1\" xmlns:saml=\"urn:c\" at0=\"&lt;&#13;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e1 xmlns:saml=\"urn:c\" at0=\"&lt;&#xD;\"></saml:e1>"
+        },
+        {
+            "xml": "<saml:e0 xmlns:ds=\"urn:b\" xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:saml=\"urn:b\" xmlns=\"urn:d2\" at2=\"'\" at3=\"&#10;\"><!--\t]]&gt;--></saml:e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e0 xmlns:saml=\"urn:b\" at2=\"'\" at3=\"&#xA;\"><!--\t]]&gt;--></saml:e0>"
+        },
+        {
+            "xml": "<e0 at0=\"\">&amp;\n<![CDATA[x<y&z]]></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "ds",
+                "x"
+            ],
+            "expected": "<e0 at0=\"\">&amp;\nx&lt;y&amp;z</e0>"
+        },
+        {
+            "xml": "<b:e2 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:saml=\"urn:x?y=1\" saml:at2=\"v\" saml:at3=\"'\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e2 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:saml=\"urn:x?y=1\" saml:at2=\"v\" saml:at3=\"'\"></b:e2>"
+        },
+        {
+            "xml": "<x:e3 xmlns:b=\"urn:x?y=1\" xmlns:x=\"urn:b\" at1=\"év\" at0=\"&#10;\"></x:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<x:e3 xmlns:x=\"urn:b\" at0=\"&#xA;\" at1=\"év\"></x:e3>"
+        },
+        {
+            "xml": "<e1 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\"></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "saml",
+                "#default",
+                "zz"
+            ],
+            "expected": "<e1></e1>"
+        },
+        {
+            "xml": "<e0 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" b:at0=\"&quot;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" b:at0=\"&quot;\"></e0>"
+        },
+        {
+            "xml": "<b:e3 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" at3=\" v\" ID=\"id509885\"><![CDATA[x<y&z]]></b:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e3 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id509885\" at3=\" v\">x&lt;y&amp;z</b:e3>"
+        },
+        {
+            "xml": "<e2 xmlns=\"urn:d1\" at0=\"&gt;&quot;\" at1=\"\" ID=\"id968470\"><!--𝄞&gt;\t--></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 xmlns=\"urn:d1\" ID=\"id968470\" at0=\">&quot;\" at1=\"\"><!--𝄞&gt;\t--></e2>"
+        },
+        {
+            "xml": "<saml:e2 xmlns:saml=\"urn:c\" xml:space=\"&quot;v\"><![CDATA[x<y&z]]></saml:e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e2 xmlns:saml=\"urn:c\" xml:space=\"&quot;v\">x&lt;y&amp;z</saml:e2>"
+        },
+        {
+            "xml": "<e0 xmlns:b=\"urn:c\" xmlns:ds=\"urn:b\" xmlns:x=\"urn:a\" at0=\"\" at2=\" &lt;\" ID=\"id247164\"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "x"
+            ],
+            "expected": "<e0 xmlns:x=\"urn:a\" ID=\"id247164\" at0=\"\" at2=\" &lt;\"></e0>"
+        },
+        {
+            "xml": "<a:e3 xmlns:a=\"urn:c\" xmlns=\"urn:d1\" at1=\"\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a"
+            ],
+            "expected": "<a:e3 xmlns:a=\"urn:c\" at1=\"\"></a:e3>"
+        },
+        {
+            "xml": "<e0 ID=\"id370737\">\n</e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 ID=\"id370737\">\n</e0>"
+        },
+        {
+            "xml": "<e2></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2></e2>"
+        },
+        {
+            "xml": "<saml:e2 xmlns:saml=\"urn:c\" xmlns=\"urn:d1\" xml:base=\"'&lt;\" xml:lang=\"\">\n&amp;&amp;''&#13;</saml:e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<saml:e2 xmlns:saml=\"urn:c\" xml:base=\"'&lt;\" xml:lang=\"\">\n&amp;&amp;''&#xD;</saml:e2>"
+        },
+        {
+            "xml": "<c:e2 xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:c=\"urn:c\"></c:e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "c",
+                "ds",
+                "x",
+                "zz"
+            ],
+            "expected": "<c:e2 xmlns:c=\"urn:c\" xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\"></c:e2>"
+        },
+        {
+            "xml": "<e0 at2=\"\" at0=\"\"><!--\n--></e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 at0=\"\" at2=\"\"></e0>"
+        },
+        {
+            "xml": "<c:e3 xmlns:c=\"urn:b\" at0=\"\" ID=\"id816842\">𝄞<!--&#13;\t--></c:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "zz"
+            ],
+            "expected": "<c:e3 xmlns:c=\"urn:b\" ID=\"id816842\" at0=\"\">𝄞</c:e3>"
+        },
+        {
+            "xml": "<e2 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:saml=\"urn:x?y=1\" xml:space=\"\"></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "ds",
+                "x"
+            ],
+            "expected": "<e2 xml:space=\"\"></e2>"
+        },
+        {
+            "xml": "<b:e0 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" b:at2=\"\"><b:e1 ID=\"id384702\"/></b:e0>",
+            "idx": 1,
+            "wc": true,
+            "pl": [
+                "a",
+                "b",
+                "#default"
+            ],
+            "expected": "<b:e1 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"id384702\"></b:e1>"
+        },
+        {
+            "xml": "<b:e1 xmlns:c=\"urn:a\" xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\"><b:e1 b:at3=\"v\"><![CDATA[x<y&z]]><![CDATA[x<y&z]]></b:e1></b:e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e1 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\"><b:e1 b:at3=\"v\">x&lt;y&amp;zx&lt;y&amp;z</b:e1></b:e1>"
+        },
+        {
+            "xml": "<a:e3 xmlns:x=\"urn:x?y=1\" xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id87984\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "saml",
+                "x"
+            ],
+            "expected": "<a:e3 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:x=\"urn:x?y=1\" ID=\"id87984\"></a:e3>"
+        },
+        {
+            "xml": "<b:e0 xmlns:b=\"urn:b\" at2=\"&amp;\" ID=\"id735124\"><e2 xml:base=\"&gt;\"><a:e0 xmlns:b=\"urn:x?y=1\" xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" xml:lang=\"'&gt;\" at3=\"&gt;\"/><e0 xmlns:x=\"urn:c\" xmlns:saml=\"urn:b\" xml:base=\"\" saml:at1=\"&#10;v\"></e0></e2></b:e0>",
+            "idx": 2,
+            "wc": true,
+            "pl": [],
+            "expected": "<a:e0 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" at3=\">\" xml:lang=\"'>\"></a:e0>"
+        },
+        {
+            "xml": "<e1 ID=\"id850083\"><e0 xmlns:a=\"urn:c\" ID=\"id45980\"/></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 ID=\"id850083\"><e0 ID=\"id45980\"></e0></e1>"
+        },
+        {
+            "xml": "<e0/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0></e0>"
+        },
+        {
+            "xml": "<c:e2 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" c:at2=\"&#13;'\" c:at1=\"&#10;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<c:e2 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" c:at1=\"&#xA;\" c:at2=\"&#xD;'\"></c:e2>"
+        },
+        {
+            "xml": "<e2 at0=\"&#10;\" ID=\"id155117\"><e1 at3=\"&#9;\"/><e0 xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" xml:base=\"é\" at2=\"&amp;&gt;\"></e0></e2>",
+            "idx": 2,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 at2=\"&amp;>\" xml:base=\"é\"></e0>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:c\" xmlns=\"urn:d0\" at3=\"&lt;&#10;\" at1=\"\"></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d0\" at1=\"\" at3=\"&lt;&#xA;\"></e1>"
+        },
+        {
+            "xml": "<x:e1 xmlns:x=\"urn:a\" ID=\"id148428\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<x:e1 xmlns:x=\"urn:a\" ID=\"id148428\"></x:e1>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:a\" xmlns:c=\"urn:x?y=1\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "b"
+            ],
+            "expected": "<e1></e1>"
+        },
+        {
+            "xml": "<e1 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" ds:at1=\"&#9;\" at2=\"&#10;&lt;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "b",
+                "ds",
+                "x",
+                "zz"
+            ],
+            "expected": "<e1 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" at2=\"&#xA;&lt;\" ds:at1=\"&#x9;\"></e1>"
+        },
+        {
+            "xml": "<b:e0 xmlns:b=\"urn:b\" b:at3=\"&#10;\"><b:e2 xmlns:b=\"urn:a\" at2=\"&#9; \" b:at2=\" '&lt;\" ID=\"id776663\"><!-- \"--></b:e2></b:e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e0 xmlns:b=\"urn:b\" b:at3=\"&#xA;\"><b:e2 xmlns:b=\"urn:a\" ID=\"id776663\" at2=\"&#x9; \" b:at2=\" '&lt;\"></b:e2></b:e0>"
+        },
+        {
+            "xml": "<e1 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" a:at0=\"&#10;\" at0=\" &lt;\" a:at2=\"\"></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" at0=\" &lt;\" a:at0=\"&#xA;\" a:at2=\"\"></e1>"
+        },
+        {
+            "xml": "<e3 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" at1=\"é&lt;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 at1=\"é&lt;\"></e3>"
+        },
+        {
+            "xml": "<e3/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3></e3>"
+        },
+        {
+            "xml": "<b:e0 xmlns:b=\"urn:c\" b:at0=\"'&#13;\"></b:e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "ds",
+                "x"
+            ],
+            "expected": "<b:e0 xmlns:b=\"urn:c\" b:at0=\"'&#xD;\"></b:e0>"
+        },
+        {
+            "xml": "<e3 xmlns:a=\"urn:a\" xmlns:x=\"urn:a\" xmlns=\"urn:d2\" at1=\"&gt;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns=\"urn:d2\" at1=\">\"></e3>"
+        },
+        {
+            "xml": "<e0 xmlns:saml=\"http://www.w3.org/2000/09/xmldsig#\" at1=\"\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 at1=\"\"></e0>"
+        },
+        {
+            "xml": "<x:e1 xmlns:x=\"urn:a\" at0=\"v\" x:at1=\"&#13;&#9; \" x:at3=\"&lt;v\" ID=\"id606393\"><e2 at0=\"\" ID=\"id744601\"></e2></x:e1>",
+            "idx": 1,
+            "wc": true,
+            "pl": [
+                "saml"
+            ],
+            "expected": "<e2 ID=\"id744601\" at0=\"\"></e2>"
+        },
+        {
+            "xml": "<e2 at0=\"&lt;\" xml:space=\"&#10;&#9; \"><!--]]&gt;--></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 at0=\"&lt;\" xml:space=\"&#xA;&#x9; \"></e2>"
+        },
+        {
+            "xml": "<e2 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:saml=\"urn:x?y=1\" xmlns=\"urn:d1\" at3=\"'\" saml:at0=\"&#13;&gt;\" ID=\"id303915\"></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 xmlns=\"urn:d1\" xmlns:saml=\"urn:x?y=1\" ID=\"id303915\" at3=\"'\" saml:at0=\"&#xD;>\"></e2>"
+        },
+        {
+            "xml": "<c:e1 xmlns:saml=\"urn:c\" xmlns:c=\"urn:b\" saml:at2=\"\" at1=\"&#9;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "zz"
+            ],
+            "expected": "<c:e1 xmlns:c=\"urn:b\" xmlns:saml=\"urn:c\" at1=\"&#x9;\" saml:at2=\"\"></c:e1>"
+        },
+        {
+            "xml": "<e1 xmlns=\"urn:d1\" at0=\"&#10;&#13; \" at2=\"\" ID=\"id213067\"><saml:e1 xmlns:ds=\"urn:a\" xmlns:saml=\"urn:c\" xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns=\"urn:d1\" at1=\"&#13;&#9;\" xml:base=\"&#9; &quot;\"></saml:e1></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d1\" ID=\"id213067\" at0=\"&#xA;&#xD; \" at2=\"\"><saml:e1 xmlns:saml=\"urn:c\" at1=\"&#xD;&#x9;\" xml:base=\"&#x9; &quot;\"></saml:e1></e1>"
+        },
+        {
+            "xml": "<b:e2 xmlns:b=\"urn:x?y=1\" b:at3=\" \"><e0 at1=\"&lt;\">\" </e0></b:e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<b:e2 xmlns:b=\"urn:x?y=1\" b:at3=\" \"><e0 at1=\"&lt;\">\" </e0></b:e2>"
+        },
+        {
+            "xml": "<b:e2 xmlns:b=\"urn:a\" xml:lang=\"v\" b:at1=\"\" ID=\"id253874\"></b:e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e2 xmlns:b=\"urn:a\" ID=\"id253874\" xml:lang=\"v\" b:at1=\"\"></b:e2>"
+        },
+        {
+            "xml": "<ds:e2 xmlns:ds=\"urn:a\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<ds:e2 xmlns:ds=\"urn:a\"></ds:e2>"
+        },
+        {
+            "xml": "<e1 xmlns=\"urn:d1\" at2=\"\" xml:lang=\"é&#9;\"></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d1\" at2=\"\" xml:lang=\"é&#x9;\"></e1>"
+        },
+        {
+            "xml": "<e0 xmlns:ds=\"urn:c\" xmlns:b=\"urn:x?y=1\" xmlns=\"urn:d2\" at0=\"&quot;\" ds:at0=\"\" at3=\"&#9;&amp;\"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "c",
+                "x",
+                "#default"
+            ],
+            "expected": "<e0 xmlns=\"urn:d2\" xmlns:ds=\"urn:c\" at0=\"&quot;\" at3=\"&#x9;&amp;\" ds:at0=\"\"></e0>"
+        },
+        {
+            "xml": "<x:e3 xmlns:x=\"urn:b\" x:at0=\"&quot;&amp;\" ID=\"id662950\"><!--é-->é </x:e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<x:e3 xmlns:x=\"urn:b\" ID=\"id662950\" x:at0=\"&quot;&amp;\"><!--é-->é </x:e3>"
+        },
+        {
+            "xml": "<e0 xmlns:saml=\"urn:b\" saml:at2=\"&#10;&#10;\"><e3 saml:at1=\"&#9;\"></e3><e3 xmlns:ds=\"urn:b\" ds:at3=\"\" at1=\" &#9;\" ID=\"id712511\"></e3></e0>",
+            "idx": 2,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:ds=\"urn:b\" ID=\"id712511\" at1=\" &#x9;\" ds:at3=\"\"></e3>"
+        },
+        {
+            "xml": "<e2 at3=\"&quot;\">]]&gt;</e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 at3=\"&quot;\">]]&gt;</e2>"
+        },
+        {
+            "xml": "<saml:e2 xmlns:b=\"urn:x?y=1\" xmlns:saml=\"urn:c\" xmlns=\"urn:d1\" at1=\"&quot;\" xml:base=\"&#9;\">''</saml:e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e2 xmlns:saml=\"urn:c\" at1=\"&quot;\" xml:base=\"&#x9;\">''</saml:e2>"
+        },
+        {
+            "xml": "<e2 xmlns:b=\"urn:c\" xmlns:a=\"urn:b\" xmlns:ds=\"urn:b\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2></e2>"
+        },
+        {
+            "xml": "<saml:e3 xmlns:saml=\"urn:b\" xmlns=\"urn:d0\" saml:at3=\"\" ID=\"id213942\"></saml:e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e3 xmlns:saml=\"urn:b\" ID=\"id213942\" saml:at3=\"\"></saml:e3>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:c\" xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" at3=\"&gt;&lt;\" ds:at0=\"v\"></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "b",
+                "c",
+                "saml",
+                "zz"
+            ],
+            "expected": "<e1 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:ds=\"urn:c\" at3=\">&lt;\" ds:at0=\"v\"></e1>"
+        },
+        {
+            "xml": "<a:e3 xmlns:a=\"urn:b\" xmlns:ds=\"urn:x?y=1\" xml:base=\"&quot;v\"><![CDATA[x<y&z]]></a:e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<a:e3 xmlns:a=\"urn:b\" xml:base=\"&quot;v\">x&lt;y&amp;z</a:e3>"
+        },
+        {
+            "xml": "<e2 at2=\"&#9;&gt;\" at0=\"&#10;\" ID=\"id422989\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "c",
+                "ds",
+                "#default"
+            ],
+            "expected": "<e2 ID=\"id422989\" at0=\"&#xA;\" at2=\"&#x9;>\"></e2>"
+        },
+        {
+            "xml": "<e2></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2></e2>"
+        },
+        {
+            "xml": "<e0 xmlns=\"urn:d0\" at3=\"\" at1=\"&gt;&#9;\" at2=\"&#13;&#9;\"><!--&gt; \n--><ds:e0 xmlns:ds=\"urn:c\" xmlns=\"\" ds:at0=\"&lt;\"/>&gt;\n</e0>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": "<ds:e0 xmlns:ds=\"urn:c\" ds:at0=\"&lt;\"></ds:e0>"
+        },
+        {
+            "xml": "<e0 at3=\"\" ID=\"id80425\"><![CDATA[x<y&z]]></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 ID=\"id80425\" at3=\"\">x&lt;y&amp;z</e0>"
+        },
+        {
+            "xml": "<e1 xmlns:c=\"urn:x?y=1\" at2=\"&#10;\"></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "saml"
+            ],
+            "expected": "<e1 at2=\"&#xA;\"></e1>"
+        },
+        {
+            "xml": "<e1><!----></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1><!----></e1>"
+        },
+        {
+            "xml": "<c:e0 xmlns:c=\"urn:a\" xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" c:at2=\"\"></c:e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<c:e0 xmlns:c=\"urn:a\" c:at2=\"\"></c:e0>"
+        },
+        {
+            "xml": "<e3><!--hello&amp;&#13;--></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3><!--hello&amp;&#13;--></e3>"
+        },
+        {
+            "xml": "<e3 xmlns:x=\"urn:x?y=1\" xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" b:at2=\"&#9;\" b:at3=\"&gt;\" ID=\"id422486\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"id422486\" b:at2=\"&#x9;\" b:at3=\">\"></e3>"
+        },
+        {
+            "xml": "<e1 xmlns:a=\"urn:x?y=1\" at3=\"\"><!--\"&gt;\n--></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 at3=\"\"><!--\"&gt;\n--></e1>"
+        },
+        {
+            "xml": "<saml:e3 xmlns:saml=\"urn:b\" xmlns=\"urn:d2\" xml:space=\"\"><e2 saml:at3=\"&quot;&lt;\" saml:at2=\"v&gt;\" at0=\"\"></e2></saml:e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "ds",
+                "zz"
+            ],
+            "expected": "<saml:e3 xmlns:saml=\"urn:b\" xml:space=\"\"><e2 xmlns=\"urn:d2\" at0=\"\" saml:at2=\"v>\" saml:at3=\"&quot;&lt;\"></e2></saml:e3>"
+        },
+        {
+            "xml": "<x:e3 xmlns:c=\"urn:b\" xmlns:x=\"urn:x?y=1\" at0=\"\">𝄞</x:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "c"
+            ],
+            "expected": "<x:e3 xmlns:c=\"urn:b\" xmlns:x=\"urn:x?y=1\" at0=\"\">𝄞</x:e3>"
+        },
+        {
+            "xml": "<x:e3 xmlns:x=\"urn:a\" at3=\"\" at2=\"&#13;\" x:at3=\" \"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "b",
+                "zz"
+            ],
+            "expected": "<x:e3 xmlns:x=\"urn:a\" at2=\"&#xD;\" at3=\"\" x:at3=\" \"></x:e3>"
+        },
+        {
+            "xml": "<b:e0 xmlns:b=\"urn:a\" xmlns=\"urn:d1\"><b:e3 xmlns=\"urn:d2\" xml:lang=\"&gt;\"/></b:e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<b:e0 xmlns:b=\"urn:a\"><b:e3 xml:lang=\">\"></b:e3></b:e0>"
+        },
+        {
+            "xml": "<e3 xmlns=\"urn:d2\" at2=\"&gt;&quot;\" at1=\"é\" at0=\" &#9;\">𝄞é</e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns=\"urn:d2\" at0=\" &#x9;\" at1=\"é\" at2=\">&quot;\">𝄞é</e3>"
+        },
+        {
+            "xml": "<e1 xmlns=\"urn:d0\" at0=\"&amp;v\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d0\" at0=\"&amp;v\"></e1>"
+        },
+        {
+            "xml": "<e2 at1=\"\" at2=\"&#10;\"><e2 at1=\" &amp;\"><![CDATA[x<y&z]]><!--\"'\n--></e2></e2>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 at1=\" &amp;\">x&lt;y&amp;z</e2>"
+        },
+        {
+            "xml": "<e0 xmlns:c=\"urn:x?y=1\" xml:lang=\"v&gt;\" c:at1=\"&#9;\" at0=\"'\" ID=\"id447261\"></e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 xmlns:c=\"urn:x?y=1\" ID=\"id447261\" at0=\"'\" xml:lang=\"v>\" c:at1=\"&#x9;\"></e0>"
+        },
+        {
+            "xml": "<e3 xmlns:saml=\"urn:b\" at1=\"\" ID=\"id759989\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "c",
+                "saml",
+                "#default"
+            ],
+            "expected": "<e3 xmlns:saml=\"urn:b\" ID=\"id759989\" at1=\"\"></e3>"
+        },
+        {
+            "xml": "<e2 xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" x:at2=\"' \" at1=\"&gt;\" ID=\"id362310\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "c",
+                "#default"
+            ],
+            "expected": "<e2 xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id362310\" at1=\">\" x:at2=\"' \"></e2>"
+        },
+        {
+            "xml": "<e1 at3=\"v\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 at3=\"v\"></e1>"
+        },
+        {
+            "xml": "<saml:e2 xmlns:saml=\"urn:c\" at1=\"\" at2=\"véé\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<saml:e2 xmlns:saml=\"urn:c\" at1=\"\" at2=\"véé\"></saml:e2>"
+        },
+        {
+            "xml": "<e0/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "zz"
+            ],
+            "expected": "<e0></e0>"
+        },
+        {
+            "xml": "<ds:e3 xmlns:ds=\"urn:c\" at0=\"&amp;&quot;\" ds:at0=\"v&quot;&#13;\" ds:at1=\"\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<ds:e3 xmlns:ds=\"urn:c\" at0=\"&amp;&quot;\" ds:at0=\"v&quot;&#xD;\" ds:at1=\"\"></ds:e3>"
+        },
+        {
+            "xml": "<c:e1 xmlns:c=\"urn:x?y=1\" xml:space=\"&quot;\" ID=\"id748660\"><c:e0 xmlns:x=\"urn:c\" at3=\"&amp;'\" ID=\"id953104\"></c:e0><e3 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" c:at3=\" \" c:at2=\"&#13;&#10;\"/><!----></c:e1>",
+            "idx": 2,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 xmlns:c=\"urn:x?y=1\" c:at2=\"&#xD;&#xA;\" c:at3=\" \"></e3>"
+        },
+        {
+            "xml": "<b:e2 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xml:lang=\"&quot;\"></b:e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e2 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xml:lang=\"&quot;\"></b:e2>"
+        },
+        {
+            "xml": "<e3 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" at2=\"v\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 at2=\"v\"></e3>"
+        },
+        {
+            "xml": "<e3 at0=\"&gt;\" at1=\"\" ID=\"id389910\"><e1 xmlns=\"urn:d1\" xml:lang=\"\" at2=\"é\"><e0 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" at0=\"\" c:at3=\"&lt;&#13;\"><!--&amp;&amp;--><![CDATA[x<y&z]]></e0></e1>hello</e3>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d1\" at2=\"é\" xml:lang=\"\"><e0 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" at0=\"\" c:at3=\"&lt;&#xD;\"><!--&amp;&amp;-->x&lt;y&amp;z</e0></e1>"
+        },
+        {
+            "xml": "<e1 at0=\"&#9;'\"></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 at0=\"&#x9;'\"></e1>"
+        },
+        {
+            "xml": "<e2 xmlns:b=\"urn:c\" b:at0=\"&#13;&#9;&#10;\" ID=\"id602542\"></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "ds",
+                "saml"
+            ],
+            "expected": "<e2 xmlns:b=\"urn:c\" ID=\"id602542\" b:at0=\"&#xD;&#x9;&#xA;\"></e2>"
+        },
+        {
+            "xml": "<e2 xmlns:ds=\"urn:c\" xmlns:a=\"urn:a\" ID=\"id996973\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 ID=\"id996973\"></e2>"
+        },
+        {
+            "xml": "<b:e0 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" b:at0=\"&quot;\">é]]&gt; </b:e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "c"
+            ],
+            "expected": "<b:e0 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" b:at0=\"&quot;\">é]]&gt; </b:e0>"
+        },
+        {
+            "xml": "<c:e2 xmlns:c=\"urn:c\"><!--&#13;--></c:e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<c:e2 xmlns:c=\"urn:c\"></c:e2>"
+        },
+        {
+            "xml": "<e2 at2=\"\"><!--\n--></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "c",
+                "x",
+                "zz"
+            ],
+            "expected": "<e2 at2=\"\"></e2>"
+        },
+        {
+            "xml": "<saml:e1 xmlns:c=\"urn:c\" xmlns:saml=\"urn:c\" at0=\"&gt;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<saml:e1 xmlns:saml=\"urn:c\" at0=\">\"></saml:e1>"
+        },
+        {
+            "xml": "<e2 xmlns=\"urn:d2\" at1=\"é\" at2=\"\" ID=\"id188919\"> </e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 xmlns=\"urn:d2\" ID=\"id188919\" at1=\"é\" at2=\"\"> </e2>"
+        },
+        {
+            "xml": "<e1 xmlns:x=\"urn:x?y=1\" xmlns=\"urn:d1\" at1=\"&#10;é\" x:at0=\"\" ID=\"id341098\"><c:e0 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" x:at0=\"\"><e2 xmlns=\"urn:d0\" at1=\"\"><!--\n]]&gt;𝄞--><b:e1 xmlns:b=\"urn:b\" xmlns:saml=\"urn:c\" xmlns=\"urn:d2\" saml:at3=\"\" ID=\"id320936\"><![CDATA[x<y&z]]></b:e1><![CDATA[x<y&z]]></e2></c:e0><e0 xmlns:x=\"urn:x?y=1\"/></e1>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": "<c:e0 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:x=\"urn:x?y=1\" x:at0=\"\"><e2 xmlns=\"urn:d0\" at1=\"\"><!--\n]]&gt;𝄞--><b:e1 xmlns:b=\"urn:b\" xmlns:saml=\"urn:c\" ID=\"id320936\" saml:at3=\"\">x&lt;y&amp;z</b:e1>x&lt;y&amp;z</e2></c:e0>"
+        },
+        {
+            "xml": "<e2 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" b:at0=\"\"><!--'--></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" b:at0=\"\"></e2>"
+        },
+        {
+            "xml": "<e3 xmlns:a=\"urn:a\" xml:space=\"v&lt;\" a:at2=\"&#9;\"></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "c",
+                "#default"
+            ],
+            "expected": "<e3 xmlns:a=\"urn:a\" xml:space=\"v&lt;\" a:at2=\"&#x9;\"></e3>"
+        },
+        {
+            "xml": "<e0 xmlns:x=\"urn:a\" x:at1=\"'\" ID=\"id360154\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "saml",
+                "zz"
+            ],
+            "expected": "<e0 xmlns:x=\"urn:a\" ID=\"id360154\" x:at1=\"'\"></e0>"
+        },
+        {
+            "xml": "<e3 xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" x:at2=\"&#9;&gt;\"><![CDATA[x<y&z]]></e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" x:at2=\"&#x9;>\">x&lt;y&amp;z</e3>"
+        },
+        {
+            "xml": "<e1 at1=\"&#9;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 at1=\"&#x9;\"></e1>"
+        },
+        {
+            "xml": "<a:e0 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id649275\"></a:e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "c",
+                "saml",
+                "#default"
+            ],
+            "expected": "<a:e0 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id649275\"></a:e0>"
+        },
+        {
+            "xml": "<e1 at0=\"&#9;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "c",
+                "ds"
+            ],
+            "expected": "<e1 at0=\"&#x9;\"></e1>"
+        },
+        {
+            "xml": "<b:e3 xmlns:x=\"urn:a\" xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" b:at2=\"\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<b:e3 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" b:at2=\"\"></b:e3>"
+        },
+        {
+            "xml": "<e0 xml:space=\"'\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 xml:space=\"'\"></e0>"
+        },
+        {
+            "xml": "<e0 xmlns:a=\"urn:c\" xmlns:b=\"urn:b\" xmlns=\"urn:d0\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 xmlns=\"urn:d0\"></e0>"
+        },
+        {
+            "xml": "<e2 xmlns:ds=\"urn:c\" ds:at2=\"\" ds:at1=\"&amp;\" ID=\"id565153\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 xmlns:ds=\"urn:c\" ID=\"id565153\" ds:at1=\"&amp;\" ds:at2=\"\"></e2>"
+        },
+        {
+            "xml": "<e0 xmlns:a=\"urn:a\" at3=\"é\"></e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 at3=\"é\"></e0>"
+        },
+        {
+            "xml": "<saml:e2 xmlns:saml=\"urn:x?y=1\" xmlns=\"urn:d1\" saml:at1=\"'&#10;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "c",
+                "saml",
+                "#default"
+            ],
+            "expected": "<saml:e2 xmlns=\"urn:d1\" xmlns:saml=\"urn:x?y=1\" saml:at1=\"'&#xA;\"></saml:e2>"
+        },
+        {
+            "xml": "<saml:e0 xmlns:saml=\"urn:x?y=1\" xml:base=\"v\" ID=\"id487143\">&#13;</saml:e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e0 xmlns:saml=\"urn:x?y=1\" ID=\"id487143\" xml:base=\"v\">&#xD;</saml:e0>"
+        },
+        {
+            "xml": "<e0 at1=\"\" at0=\"\"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 at0=\"\" at1=\"\"></e0>"
+        },
+        {
+            "xml": "<e0><!--&gt;--></e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "c",
+                "ds",
+                "#default"
+            ],
+            "expected": "<e0></e0>"
+        },
+        {
+            "xml": "<e0 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:c=\"urn:x?y=1\"></e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0></e0>"
+        },
+        {
+            "xml": "<ds:e3 xmlns:b=\"urn:x?y=1\" xmlns:ds=\"urn:x?y=1\" xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "saml",
+                "#default"
+            ],
+            "expected": "<ds:e3 xmlns:ds=\"urn:x?y=1\"></ds:e3>"
+        },
+        {
+            "xml": "<e2 xmlns:saml=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:x=\"urn:c\" at2=\"&amp;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 at2=\"&amp;\"></e2>"
+        },
+        {
+            "xml": "<e3 xmlns:b=\"urn:c\" at1=\"\" at2=\"'&lt;\" ID=\"id957636\">&amp;&gt;</e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 ID=\"id957636\" at1=\"\" at2=\"'&lt;\">&amp;&gt;</e3>"
+        },
+        {
+            "xml": "<saml:e1 xmlns:saml=\"urn:b\" saml:at0=\"&#13;v\"><e3 xmlns:b=\"urn:x?y=1\" xmlns:x=\"urn:c\" b:at0=\"\"><!--&#13;&#13;&lt;--></e3></saml:e1>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 xmlns:b=\"urn:x?y=1\" b:at0=\"\"></e3>"
+        },
+        {
+            "xml": "<b:e3 xmlns:x=\"urn:c\" xmlns:b=\"urn:x?y=1\" xml:space=\"é\" b:at0=\"&amp;&#9;&quot;\" ID=\"id17001\">\t&gt;<e2 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" at0=\"v\" ID=\"id411317\"/></b:e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<b:e3 xmlns:b=\"urn:x?y=1\" ID=\"id17001\" xml:space=\"é\" b:at0=\"&amp;&#x9;&quot;\">\t&gt;<e2 ID=\"id411317\" at0=\"v\"></e2></b:e3>"
+        },
+        {
+            "xml": "<e2 xmlns:saml=\"urn:a\" at2=\"\" at1=\"&#10;\" saml:at0=\"&amp;\">&#13;\t</e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "b"
+            ],
+            "expected": "<e2 xmlns:saml=\"urn:a\" at1=\"&#xA;\" at2=\"\" saml:at0=\"&amp;\">&#xD;\t</e2>"
+        },
+        {
+            "xml": "<e3 xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\" at3=\"&#10;\" x:at3=\"&gt;\" xml:lang=\"'&quot;\"><![CDATA[x<y&z]]></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\" at3=\"&#xA;\" x:at3=\">\" xml:lang=\"'&quot;\">x&lt;y&amp;z</e3>"
+        },
+        {
+            "xml": "<e2 at3=\"é&gt;\" at0=\"é\"><![CDATA[x<y&z]]></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 at0=\"é\" at3=\"é>\">x&lt;y&amp;z</e2>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:x?y=1\" xmlns:x=\"urn:a\" xmlns=\"urn:d1\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d1\"></e1>"
+        },
+        {
+            "xml": "<e2 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" ds:at1=\" '\" at2=\"&lt;\" ID=\"id705706\"><!--é--><![CDATA[x<y&z]]></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "b",
+                "ds",
+                "saml"
+            ],
+            "expected": "<e2 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id705706\" at2=\"&lt;\" ds:at1=\" '\">x&lt;y&amp;z</e2>"
+        },
+        {
+            "xml": "<e0 xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:ds=\"urn:b\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0></e0>"
+        },
+        {
+            "xml": "<e0 at0=\" &#9;\" ID=\"id21481\"><!--&lt;\"--></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "x"
+            ],
+            "expected": "<e0 ID=\"id21481\" at0=\" &#x9;\"><!--&lt;\"--></e0>"
+        },
+        {
+            "xml": "<saml:e3 xmlns:saml=\"urn:b\" xml:lang=\"vé\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e3 xmlns:saml=\"urn:b\" xml:lang=\"vé\"></saml:e3>"
+        },
+        {
+            "xml": "<e2 xmlns:b=\"urn:a\" xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" at2=\"&#13; é\" ds:at0=\"\" b:at0=\"&gt;\" ID=\"id600446\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "c",
+                "ds",
+                "#default"
+            ],
+            "expected": "<e2 xmlns:b=\"urn:a\" xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id600446\" at2=\"&#xD; é\" b:at0=\">\" ds:at0=\"\"></e2>"
+        },
+        {
+            "xml": "<e2 xml:lang=\"&quot;\"><ds:e0 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\"><x:e1 xmlns:x=\"urn:x?y=1\" xmlns=\"urn:d2\" ds:at2=\"&quot;\" x:at2=\"&#10;\">&amp;</x:e1></ds:e0>é\"]]&gt;'</e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "c",
+                "saml"
+            ],
+            "expected": "<e2 xml:lang=\"&quot;\"><ds:e0 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\"><x:e1 xmlns:x=\"urn:x?y=1\" ds:at2=\"&quot;\" x:at2=\"&#xA;\">&amp;</x:e1></ds:e0>é\"]]&gt;'</e2>"
+        },
+        {
+            "xml": "<saml:e1 xmlns:saml=\"urn:c\"><!----></saml:e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<saml:e1 xmlns:saml=\"urn:c\"></saml:e1>"
+        },
+        {
+            "xml": "<x:e0 xmlns:x=\"urn:x?y=1\" ID=\"id683765\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "#default"
+            ],
+            "expected": "<x:e0 xmlns:x=\"urn:x?y=1\" ID=\"id683765\"></x:e0>"
+        },
+        {
+            "xml": "<e3 at1=\"&#13;\" at3=\"&amp;\" ID=\"id204805\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 ID=\"id204805\" at1=\"&#xD;\" at3=\"&amp;\"></e3>"
+        },
+        {
+            "xml": "<e3 at2=\"éé\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 at2=\"éé\"></e3>"
+        },
+        {
+            "xml": "<e1><e1 xmlns:saml=\"urn:x?y=1\"/></e1>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1></e1>"
+        },
+        {
+            "xml": "<e0 xmlns:a=\"urn:c\" a:at0=\"\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 xmlns:a=\"urn:c\" a:at0=\"\"></e0>"
+        },
+        {
+            "xml": "<e2 xml:space=\"&lt;&gt;\" at1=\"év\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "b",
+                "c"
+            ],
+            "expected": "<e2 at1=\"év\" xml:space=\"&lt;>\"></e2>"
+        },
+        {
+            "xml": "<b:e0 xmlns:b=\"urn:x?y=1\" xmlns:a=\"urn:x?y=1\"></b:e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "b",
+                "ds",
+                "#default"
+            ],
+            "expected": "<b:e0 xmlns:b=\"urn:x?y=1\"></b:e0>"
+        },
+        {
+            "xml": "<e0 xmlns=\"urn:d2\" ID=\"id29635\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 xmlns=\"urn:d2\" ID=\"id29635\"></e0>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:a\" at1=\"'&amp;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "b",
+                "x",
+                "#default"
+            ],
+            "expected": "<e1 at1=\"'&amp;\"></e1>"
+        },
+        {
+            "xml": "<e0 at1=\"&amp;é\" xml:base=\"\" at3=\"''\"><!--&gt;é--></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "zz"
+            ],
+            "expected": "<e0 at1=\"&amp;é\" at3=\"''\" xml:base=\"\"><!--&gt;é--></e0>"
+        },
+        {
+            "xml": "<saml:e0 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:b=\"urn:a\" saml:at1=\"\"></saml:e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "x",
+                "#default",
+                "zz"
+            ],
+            "expected": "<saml:e0 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" saml:at1=\"\"></saml:e0>"
+        },
+        {
+            "xml": "<ds:e3 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" ds:at1=\"é\" xml:lang=\" \"><a:e2 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" xml:lang=\"&quot;\" xml:space=\"\"><![CDATA[x<y&z]]></a:e2></ds:e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<ds:e3 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" xml:lang=\" \" ds:at1=\"é\"><a:e2 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" xml:lang=\"&quot;\" xml:space=\"\">x&lt;y&amp;z</a:e2></ds:e3>"
+        },
+        {
+            "xml": "<e3 xmlns:a=\"urn:x?y=1\" at3=\"&#9;&#9;\" ID=\"id636827\"></e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 ID=\"id636827\" at3=\"&#x9;&#x9;\"></e3>"
+        },
+        {
+            "xml": "<a:e3 xmlns:a=\"urn:x?y=1\" a:at0=\"&lt; \"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "#default"
+            ],
+            "expected": "<a:e3 xmlns:a=\"urn:x?y=1\" a:at0=\"&lt; \"></a:e3>"
+        },
+        {
+            "xml": "<e2 xml:space=\"év\"></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 xml:space=\"év\"></e2>"
+        },
+        {
+            "xml": "<e2 xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"id451692\"></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 ID=\"id451692\"></e2>"
+        },
+        {
+            "xml": "<e1 xmlns:x=\"urn:b\" at2=\"&gt;&#13;&gt;\" x:at0=\"é\" ID=\"id359543\"></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 xmlns:x=\"urn:b\" ID=\"id359543\" at2=\">&#xD;>\" x:at0=\"é\"></e1>"
+        },
+        {
+            "xml": "<e0 xmlns:b=\"urn:a\" at3=\"&gt;&#10;\" at0=\"&#13;&lt;\"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 at0=\"&#xD;&lt;\" at3=\">&#xA;\"></e0>"
+        },
+        {
+            "xml": "<e2 xmlns:ds=\"urn:b\" xmlns:a=\"urn:x?y=1\" xml:space=\"&amp;\" xml:base=\"&lt;&#9;\" at0=\"&#10;&#9;\" ID=\"id598022\"></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 ID=\"id598022\" at0=\"&#xA;&#x9;\" xml:base=\"&lt;&#x9;\" xml:space=\"&amp;\"></e2>"
+        },
+        {
+            "xml": "<e2 xmlns:b=\"urn:x?y=1\" xmlns=\"urn:d0\" b:at3=\"&lt;\" at0=\"&#10;\" ID=\"id138103\"><![CDATA[x<y&z]]><![CDATA[x<y&z]]></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 xmlns=\"urn:d0\" xmlns:b=\"urn:x?y=1\" ID=\"id138103\" at0=\"&#xA;\" b:at3=\"&lt;\">x&lt;y&amp;zx&lt;y&amp;z</e2>"
+        },
+        {
+            "xml": "<a:e0 xmlns:a=\"urn:c\" a:at3=\"&#13;é&lt;\"><e3 a:at2=\"&amp;\"><!--\t &amp;--></e3><e1 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:x=\"urn:x?y=1\" at1=\" \" xml:lang=\"\"></e1></a:e0>",
+            "idx": 1,
+            "wc": false,
+            "pl": [
+                "c",
+                "ds",
+                "x",
+                "zz"
+            ],
+            "expected": "<e3 xmlns:a=\"urn:c\" a:at2=\"&amp;\"></e3>"
+        },
+        {
+            "xml": "<e3 xmlns:a=\"urn:x?y=1\" at1=\"&lt;&#10;\">é\"<a:e0 xmlns:ds=\"urn:a\" xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" at0=\"&amp;\"/></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 at1=\"&lt;&#xA;\">é\"<a:e0 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" at0=\"&amp;\"></a:e0></e3>"
+        },
+        {
+            "xml": "<e3 xmlns:saml=\"urn:a\" saml:at1=\"\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:saml=\"urn:a\" saml:at1=\"\"></e3>"
+        },
+        {
+            "xml": "<e0/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0></e0>"
+        },
+        {
+            "xml": "<e0 xmlns=\"urn:d0\" at3=\"&#10;&#13;&#9;\"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 xmlns=\"urn:d0\" at3=\"&#xA;&#xD;&#x9;\"></e0>"
+        },
+        {
+            "xml": "<e0 xmlns:x=\"urn:b\" xmlns:b=\"urn:x?y=1\" x:at3=\" \"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 xmlns:x=\"urn:b\" x:at3=\" \"></e0>"
+        },
+        {
+            "xml": "<e2 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" at0=\"&#9;\"><e3 xmlns=\"urn:d0\"/></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "b"
+            ],
+            "expected": "<e2 at0=\"&#x9;\"><e3 xmlns=\"urn:d0\"></e3></e2>"
+        },
+        {
+            "xml": "<e2 ID=\"id628534\">&amp;&gt;<e3 xmlns=\"urn:d1\" at0=\"\" ID=\"id649805\"><!--&#13;-->&lt;&#13;</e3></e2>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 xmlns=\"urn:d1\" ID=\"id649805\" at0=\"\">&lt;&#xD;</e3>"
+        },
+        {
+            "xml": "<e1 xmlns=\"urn:d1\" ID=\"id126164\"></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d1\" ID=\"id126164\"></e1>"
+        },
+        {
+            "xml": "<c:e1 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" at2=\"v\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<c:e1 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" at2=\"v\"></c:e1>"
+        },
+        {
+            "xml": "<e3 xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\" x:at3=\"\" x:at2=\"\"><!----><e0 xmlns:ds=\"urn:x?y=1\" xmlns:b=\"urn:b\" xmlns:c=\"urn:x?y=1\" xml:space=\"&gt;\">𝄞&gt;é'</e0></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\" x:at2=\"\" x:at3=\"\"><!----><e0 xml:space=\">\">𝄞&gt;é'</e0></e3>"
+        },
+        {
+            "xml": "<c:e3 xmlns:c=\"urn:a\" xml:lang=\"&#9;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "ds",
+                "#default",
+                "zz"
+            ],
+            "expected": "<c:e3 xmlns:c=\"urn:a\" xml:lang=\"&#x9;\"></c:e3>"
+        },
+        {
+            "xml": "<saml:e1 xmlns:saml=\"urn:c\" xmlns=\"urn:d0\" saml:at3=\"é&amp;\" saml:at1=\"&#10;&#13;&gt;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e1 xmlns:saml=\"urn:c\" saml:at1=\"&#xA;&#xD;>\" saml:at3=\"é&amp;\"></saml:e1>"
+        },
+        {
+            "xml": "<e1 at2=\"\" at0=\"&amp;'\" ID=\"id497467\"></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 ID=\"id497467\" at0=\"&amp;'\" at2=\"\"></e1>"
+        },
+        {
+            "xml": "<e2 at1=\"'\" xml:lang=\"&amp;\" xml:base=\"&lt;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 at1=\"'\" xml:base=\"&lt;\" xml:lang=\"&amp;\"></e2>"
+        },
+        {
+            "xml": "<e1 xml:base=\"&#10;&amp;&gt;\" at0=\"&lt;&amp;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "c",
+                "zz"
+            ],
+            "expected": "<e1 at0=\"&lt;&amp;\" xml:base=\"&#xA;&amp;>\"></e1>"
+        },
+        {
+            "xml": "<e3 xmlns:ds=\"urn:c\" at3=\"\" xml:lang=\"&lt; \" at1=\"&lt;&#13;\"><e3 xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" ds:at3=\" '&quot;\"><!----><!--]]&gt;\n--></e3></e3>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" ds:at3=\" '&quot;\"><!----><!--]]&gt;\n--></e3>"
+        },
+        {
+            "xml": "<a:e0 xmlns:a=\"urn:c\"></a:e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<a:e0 xmlns:a=\"urn:c\"></a:e0>"
+        },
+        {
+            "xml": "<e2 at0=\"\" at2=\"&quot;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "b",
+                "x",
+                "#default"
+            ],
+            "expected": "<e2 at0=\"\" at2=\"&quot;\"></e2>"
+        },
+        {
+            "xml": "<e2 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:x=\"urn:b\" xmlns:saml=\"urn:x?y=1\" xmlns=\"urn:d1\" at3=\"&#9;\"><![CDATA[x<y&z]]></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 xmlns=\"urn:d1\" at3=\"&#x9;\">x&lt;y&amp;z</e2>"
+        },
+        {
+            "xml": "<e1><![CDATA[x<y&z]]></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1>x&lt;y&amp;z</e1>"
+        },
+        {
+            "xml": "<e1 ID=\"id267648\"><c:e1 xmlns:c=\"urn:a\" xmlns:a=\"urn:c\" a:at0=\"é\"><!--hello\" --></c:e1></e1>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": "<c:e1 xmlns:a=\"urn:c\" xmlns:c=\"urn:a\" a:at0=\"é\"></c:e1>"
+        },
+        {
+            "xml": "<e1 at0=\"&#10;'é\" at2=\"&quot;v\"></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "#default"
+            ],
+            "expected": "<e1 at0=\"&#xA;'é\" at2=\"&quot;v\"></e1>"
+        },
+        {
+            "xml": "<e2 xmlns=\"urn:d1\" at2=\"&gt;\" at0=\"\" ID=\"id174291\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "zz"
+            ],
+            "expected": "<e2 xmlns=\"urn:d1\" ID=\"id174291\" at0=\"\" at2=\">\"></e2>"
+        },
+        {
+            "xml": "<e2 at3=\"\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 at3=\"\"></e2>"
+        },
+        {
+            "xml": "<saml:e2 xmlns:saml=\"urn:x?y=1\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e2 xmlns:saml=\"urn:x?y=1\"></saml:e2>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:saml=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"id613724\"></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 ID=\"id613724\"></e1>"
+        },
+        {
+            "xml": "<e1 at0=\"&#13;&quot;\" ID=\"id773317\"></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 ID=\"id773317\" at0=\"&#xD;&quot;\"></e1>"
+        },
+        {
+            "xml": "<e3 xmlns:c=\"urn:c\" at1=\"\" c:at0=\"&#10;\"></e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "#default"
+            ],
+            "expected": "<e3 xmlns:c=\"urn:c\" at1=\"\" c:at0=\"&#xA;\"></e3>"
+        },
+        {
+            "xml": "<ds:e1 xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns=\"urn:d2\" x:at0=\"&#10;\" at0=\"'&#13;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<ds:e1 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" at0=\"'&#xD;\" x:at0=\"&#xA;\"></ds:e1>"
+        },
+        {
+            "xml": "<saml:e3 xmlns:saml=\"urn:x?y=1\" xmlns:a=\"urn:c\" a:at3=\"\">'\"'é&#13;</saml:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<saml:e3 xmlns:a=\"urn:c\" xmlns:saml=\"urn:x?y=1\" a:at3=\"\">'\"'é&#xD;</saml:e3>"
+        },
+        {
+            "xml": "<e0 xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:a=\"urn:a\" ds:at3=\"&amp;\"></e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" ds:at3=\"&amp;\"></e0>"
+        },
+        {
+            "xml": "<b:e3 xmlns:b=\"urn:b\" xmlns:x=\"urn:b\">\t <![CDATA[x<y&z]]>é' </b:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e3 xmlns:b=\"urn:b\">\t x&lt;y&amp;zé' </b:e3>"
+        },
+        {
+            "xml": "<ds:e3 xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" ds:at1=\"\" at3=\"&lt;\"><![CDATA[x<y&z]]>&amp;&amp; </ds:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "c"
+            ],
+            "expected": "<ds:e3 xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" at3=\"&lt;\" ds:at1=\"\">x&lt;y&amp;z&amp;&amp; </ds:e3>"
+        },
+        {
+            "xml": "<e3 xml:base=\"'&quot;\" ID=\"id63240\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 ID=\"id63240\" xml:base=\"'&quot;\"></e3>"
+        },
+        {
+            "xml": "<e1 xmlns:b=\"urn:c\" xmlns:ds=\"urn:a\" b:at3=\"&#9;\" b:at2=\"&lt;\"><e2 xml:lang=\"&gt;é\" ds:at0=\"'&amp;\" ID=\"id551180\"></e2></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 xmlns:b=\"urn:c\" b:at2=\"&lt;\" b:at3=\"&#x9;\"><e2 xmlns:ds=\"urn:a\" ID=\"id551180\" xml:lang=\">é\" ds:at0=\"'&amp;\"></e2></e1>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:c\" ds:at2=\"\" ID=\"id356969\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 xmlns:ds=\"urn:c\" ID=\"id356969\" ds:at2=\"\"></e1>"
+        },
+        {
+            "xml": "<e2></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2></e2>"
+        },
+        {
+            "xml": "<e1 xmlns:x=\"urn:a\" at2=\"&gt;&#13;\" at3=\"v&#9;&amp;\"><x:e1 at3=\"&amp;\"><e1 xmlns:a=\"urn:x?y=1\" xmlns:b=\"urn:b\" a:at0=\"&lt;&lt;\"/><x:e3 x:at3=\"\" ID=\"id385061\"/></x:e1><![CDATA[x<y&z]]></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 at2=\">&#xD;\" at3=\"v&#x9;&amp;\"><x:e1 xmlns:x=\"urn:a\" at3=\"&amp;\"><e1 xmlns:a=\"urn:x?y=1\" a:at0=\"&lt;&lt;\"></e1><x:e3 ID=\"id385061\" x:at3=\"\"></x:e3></x:e1>x&lt;y&amp;z</e1>"
+        },
+        {
+            "xml": "<e2 xmlns:b=\"urn:a\" xmlns:a=\"urn:a\"></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "b"
+            ],
+            "expected": "<e2 xmlns:b=\"urn:a\"></e2>"
+        },
+        {
+            "xml": "<saml:e1 xmlns:c=\"urn:x?y=1\" xmlns:saml=\"urn:b\" ID=\"id835859\"><![CDATA[x<y&z]]></saml:e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e1 xmlns:saml=\"urn:b\" ID=\"id835859\">x&lt;y&amp;z</saml:e1>"
+        },
+        {
+            "xml": "<e3 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" c:at0=\" \" c:at3=\"&quot; \"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" c:at0=\" \" c:at3=\"&quot; \"></e3>"
+        },
+        {
+            "xml": "<e2 at2=\"&lt;&quot;\"></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 at2=\"&lt;&quot;\"></e2>"
+        },
+        {
+            "xml": "<a:e3 xmlns:a=\"urn:c\" ID=\"id748975\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<a:e3 xmlns:a=\"urn:c\" ID=\"id748975\"></a:e3>"
+        },
+        {
+            "xml": "<e2 xmlns:saml=\"urn:x?y=1\" xmlns:a=\"urn:c\" a:at0=\"'\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 xmlns:a=\"urn:c\" a:at0=\"'\"></e2>"
+        },
+        {
+            "xml": "<e0 xmlns:c=\"urn:a\" xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0></e0>"
+        },
+        {
+            "xml": "<e1 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id85529\"></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "#default"
+            ],
+            "expected": "<e1 ID=\"id85529\"></e1>"
+        },
+        {
+            "xml": "<b:e2 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" b:at3=\"\" ID=\"id424592\">𝄞</b:e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<b:e2 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id424592\" b:at3=\"\">𝄞</b:e2>"
+        },
+        {
+            "xml": "<e3 at3=\"\" ID=\"id605101\"><!--&amp;&#13;--><e0 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" xml:space=\"\"><![CDATA[x<y&z]]><c:e0 xml:base=\"&gt;&gt;\" at0=\"é&amp;&#9;\" ID=\"id838963\"></c:e0><![CDATA[x<y&z]]></e0></e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 ID=\"id605101\" at3=\"\"><e0 xml:space=\"\">x&lt;y&amp;z<c:e0 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"id838963\" at0=\"é&amp;&#x9;\" xml:base=\">>\"></c:e0>x&lt;y&amp;z</e0></e3>"
+        },
+        {
+            "xml": "<e0 at3=\"&gt;&lt;&#9;\" at0=\"v&gt;\"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "saml"
+            ],
+            "expected": "<e0 at0=\"v>\" at3=\">&lt;&#x9;\"></e0>"
+        },
+        {
+            "xml": "<e3 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3></e3>"
+        },
+        {
+            "xml": "<e0 xmlns:b=\"urn:c\" xmlns:x=\"urn:x?y=1\"></e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0></e0>"
+        },
+        {
+            "xml": "<e0 at3=\"v\" at0=\"&#10;vé\"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "b",
+                "#default"
+            ],
+            "expected": "<e0 at0=\"&#xA;vé\" at3=\"v\"></e0>"
+        },
+        {
+            "xml": "<e0 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" b:at3=\"\" at2=\"\"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" at2=\"\" b:at3=\"\"></e0>"
+        },
+        {
+            "xml": "<ds:e2 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" at0=\"&gt;&amp;\" at1=\" \" ID=\"id4743\"><x:e2 xmlns:a=\"urn:x?y=1\" xmlns:x=\"urn:b\" a:at0=\"&#9;\">\"𝄞\"</x:e2></ds:e2>",
+            "idx": 1,
+            "wc": true,
+            "pl": [
+                "a",
+                "zz"
+            ],
+            "expected": "<x:e2 xmlns:a=\"urn:x?y=1\" xmlns:x=\"urn:b\" a:at0=\"&#x9;\">\"𝄞\"</x:e2>"
+        },
+        {
+            "xml": "<e2 xmlns:b=\"urn:x?y=1\" xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" saml:at2=\"é&gt;\"><a:e0 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" xml:space=\"\"><!--&gt; --></a:e0></e2>",
+            "idx": 1,
+            "wc": true,
+            "pl": [
+                "b",
+                "saml",
+                "#default"
+            ],
+            "expected": "<a:e0 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:b=\"urn:x?y=1\" xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" xml:space=\"\"><!--&gt; --></a:e0>"
+        },
+        {
+            "xml": "<e3 xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" at3=\"é&gt;\"><x:e2/></e3>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": "<x:e2 xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\"></x:e2>"
+        },
+        {
+            "xml": "<b:e2 xmlns:b=\"urn:x?y=1\" xmlns:x=\"urn:b\" xmlns:c=\"urn:a\" xml:space=\"\" b:at1=\"&#9;\"><![CDATA[x<y&z]]><![CDATA[x<y&z]]>𝄞&lt;</b:e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e2 xmlns:b=\"urn:x?y=1\" xml:space=\"\" b:at1=\"&#x9;\">x&lt;y&amp;zx&lt;y&amp;z𝄞&lt;</b:e2>"
+        },
+        {
+            "xml": "<e0 xmlns=\"urn:d0\" at2=\"\" at0=\"&#10;\"><e1 xmlns=\"urn:d2\" xml:base=\"&#9;\"/></e0>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d2\" xml:base=\"&#x9;\"></e1>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:a\" ID=\"id517882\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "b",
+                "saml"
+            ],
+            "expected": "<e1 ID=\"id517882\"></e1>"
+        },
+        {
+            "xml": "<e0 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0></e0>"
+        },
+        {
+            "xml": "<e3 at3=\"&gt;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 at3=\">\"></e3>"
+        },
+        {
+            "xml": "<e3 at0=\"\"><saml:e1 xmlns:saml=\"urn:a\" at0=\"\" ID=\"id772859\"><saml:e1 ID=\"id899665\"/><saml:e2 saml:at2=\" \" saml:at1=\" \" saml:at0=\"&#10;\" ID=\"id101956\"></saml:e2></saml:e1> '&lt;</e3>",
+            "idx": 3,
+            "wc": false,
+            "pl": [],
+            "expected": "<saml:e2 xmlns:saml=\"urn:a\" ID=\"id101956\" saml:at0=\"&#xA;\" saml:at1=\" \" saml:at2=\" \"></saml:e2>"
+        },
+        {
+            "xml": "<saml:e2 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:a=\"urn:c\" xmlns=\"urn:d0\"><e3 xmlns=\"urn:d2\" at3=\"\"/><e1 xmlns:a=\"urn:c\" a:at2=\"v\"></e1></saml:e2>",
+            "idx": 1,
+            "wc": true,
+            "pl": [
+                "#default",
+                "zz"
+            ],
+            "expected": "<e3 xmlns=\"urn:d2\" at3=\"\"></e3>"
+        },
+        {
+            "xml": "<e3 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" b:at1=\" \"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" b:at1=\" \"></e3>"
+        },
+        {
+            "xml": "<ds:e0 xmlns:b=\"urn:a\" xmlns:ds=\"urn:a\" ds:at0=\"\">é'&#13;<saml:e0 xmlns:saml=\"urn:c\" at1=\"'&#13;\"/></ds:e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "c"
+            ],
+            "expected": "<ds:e0 xmlns:ds=\"urn:a\" ds:at0=\"\">é'&#xD;<saml:e0 xmlns:saml=\"urn:c\" at1=\"'&#xD;\"></saml:e0></ds:e0>"
+        },
+        {
+            "xml": "<a:e0 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\"><!----><b:e1 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" at2=\"&lt;\"><![CDATA[x<y&z]]><!--&amp;&#13;--></b:e1></a:e0>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e1 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" at2=\"&lt;\">x&lt;y&amp;z</b:e1>"
+        },
+        {
+            "xml": "<e2 xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" at2=\"é\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2 at2=\"é\"></e2>"
+        },
+        {
+            "xml": "<e3 xmlns=\"urn:d1\"><e2 xml:space=\"&amp;&lt;&#10;\" ID=\"id350958\">hello</e2><e1 at1=\"&#9;\"><![CDATA[x<y&z]]>'\t&amp;</e1></e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 xmlns=\"urn:d1\"><e2 ID=\"id350958\" xml:space=\"&amp;&lt;&#xA;\">hello</e2><e1 at1=\"&#x9;\">x&lt;y&amp;z'\t&amp;</e1></e3>"
+        },
+        {
+            "xml": "<c:e3 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" c:at1=\"é &amp;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "ds",
+                "saml",
+                "x"
+            ],
+            "expected": "<c:e3 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" c:at1=\"é &amp;\"></c:e3>"
+        },
+        {
+            "xml": "<e0 xmlns:a=\"urn:a\">𝄞é<a:e1><!--\"\"\t--></a:e1></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0>𝄞é<a:e1 xmlns:a=\"urn:a\"><!--\"\"\t--></a:e1></e0>"
+        },
+        {
+            "xml": "<e1>\"</e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "c",
+                "x",
+                "#default"
+            ],
+            "expected": "<e1>\"</e1>"
+        },
+        {
+            "xml": "<e2 xmlns=\"urn:d0\"><ds:e0 xmlns:ds=\"urn:b\" xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:x=\"urn:a\"><ds:e3 b:at3=\"&gt;\" ds:at1=\"\"></ds:e3><![CDATA[x<y&z]]></ds:e0><e0 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" xml:lang=\"\">\né</e0></e2>",
+            "idx": 2,
+            "wc": false,
+            "pl": [],
+            "expected": "<ds:e3 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:ds=\"urn:b\" b:at3=\">\" ds:at1=\"\"></ds:e3>"
+        },
+        {
+            "xml": "<e1 xmlns:saml=\"http://www.w3.org/2000/09/xmldsig#\" at3=\"vv\" ID=\"id790980\"><e0><e0 xmlns=\"urn:d2\" saml:at0=\"&gt;&quot;\" at1=\"&gt;&#10;\" saml:at3=\"v&lt; \"></e0><!--]]&gt;--></e0></e1>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0><e0 xmlns=\"urn:d2\" xmlns:saml=\"http://www.w3.org/2000/09/xmldsig#\" at1=\">&#xA;\" saml:at0=\">&quot;\" saml:at3=\"v&lt; \"></e0></e0>"
+        },
+        {
+            "xml": "<e0 xml:base=\"\" ID=\"id117498\"><!--hello&amp;&amp;--></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 ID=\"id117498\" xml:base=\"\"><!--hello&amp;&amp;--></e0>"
+        },
+        {
+            "xml": "<e1 xml:lang=\"&#9;\"><!--𝄞&lt;&lt;𝄞--><![CDATA[x<y&z]]></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "c",
+                "ds"
+            ],
+            "expected": "<e1 xml:lang=\"&#x9;\"><!--𝄞&lt;&lt;𝄞-->x&lt;y&amp;z</e1>"
+        },
+        {
+            "xml": "<e3 xmlns:b=\"urn:b\" at1=\"\"><e0 xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:saml=\"urn:c\" at2=\"v&amp;\" b:at0=\"'&quot;\"><![CDATA[x<y&z]]></e0></e3>",
+            "idx": 1,
+            "wc": false,
+            "pl": [
+                "#default"
+            ],
+            "expected": "<e0 xmlns:b=\"urn:b\" at2=\"v&amp;\" b:at0=\"'&quot;\">x&lt;y&amp;z</e0>"
+        },
+        {
+            "xml": "<e2 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" c:at1=\"\" at1=\"\"><!--&#13;𝄞--><c:e1 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\"></c:e1></e2>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": "<c:e1 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\"></c:e1>"
+        },
+        {
+            "xml": "<saml:e1 xmlns:saml=\"urn:b\" saml:at3=\"\" at2=\"&lt;\"></saml:e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<saml:e1 xmlns:saml=\"urn:b\" at2=\"&lt;\" saml:at3=\"\"></saml:e1>"
+        },
+        {
+            "xml": "<e3 xmlns:saml=\"urn:c\" xmlns:c=\"urn:b\"><b:e2 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" at1=\"\" c:at3=\"\" c:at2=\"&lt;\"></b:e2></e3>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e2 xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:c=\"urn:b\" at1=\"\" c:at2=\"&lt;\" c:at3=\"\"></b:e2>"
+        },
+        {
+            "xml": "<e0 at1=\"&amp;\" xml:space=\"&quot;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "c"
+            ],
+            "expected": "<e0 at1=\"&amp;\" xml:space=\"&quot;\"></e0>"
+        },
+        {
+            "xml": "<e1 at1=\" \" xml:base=\"é\"><e0 xml:space=\"&lt;&quot;&#10;\"/></e1>",
+            "idx": 1,
+            "wc": true,
+            "pl": [
+                "saml",
+                "#default"
+            ],
+            "expected": "<e0 xml:space=\"&lt;&quot;&#xA;\"></e0>"
+        },
+        {
+            "xml": "<e2 at2=\"\" ID=\"id352375\"><![CDATA[x<y&z]]><![CDATA[x<y&z]]></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "saml",
+                "zz"
+            ],
+            "expected": "<e2 ID=\"id352375\" at2=\"\">x&lt;y&amp;zx&lt;y&amp;z</e2>"
+        },
+        {
+            "xml": "<e1 xmlns:b=\"urn:a\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1></e1>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" at3=\"\" ID=\"id891747\"><e1 xmlns:saml=\"urn:a\" at1=\" \"><e1 saml:at2=\"&gt;&#10;\"></e1><!----></e1></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "ds",
+                "x"
+            ],
+            "expected": "<e1 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id891747\" at3=\"\"><e1 at1=\" \"><e1 xmlns:saml=\"urn:a\" saml:at2=\">&#xA;\"></e1><!----></e1></e1>"
+        },
+        {
+            "xml": "<saml:e3 xmlns:saml=\"urn:b\" xmlns=\"urn:d1\" saml:at1=\" \"><e1 xmlns=\"urn:d0\" saml:at2=\"&#9;\"> ]]&gt;</e1></saml:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<saml:e3 xmlns:saml=\"urn:b\" saml:at1=\" \"><e1 xmlns=\"urn:d0\" saml:at2=\"&#x9;\"> ]]&gt;</e1></saml:e3>"
+        },
+        {
+            "xml": "<a:e0 xmlns:a=\"urn:b\" ID=\"id632353\"><![CDATA[x<y&z]]></a:e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<a:e0 xmlns:a=\"urn:b\" ID=\"id632353\">x&lt;y&amp;z</a:e0>"
+        },
+        {
+            "xml": "<e2><!----></e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e2></e2>"
+        },
+        {
+            "xml": "<ds:e0 xmlns:ds=\"urn:a\" xml:space=\"'\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<ds:e0 xmlns:ds=\"urn:a\" xml:space=\"'\"></ds:e0>"
+        },
+        {
+            "xml": "<a:e0 xmlns:a=\"urn:x?y=1\" a:at2=\"&quot;\"></a:e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "b"
+            ],
+            "expected": "<a:e0 xmlns:a=\"urn:x?y=1\" a:at2=\"&quot;\"></a:e0>"
+        },
+        {
+            "xml": "<e3 xmlns:b=\"urn:b\" xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" b:at2=\"&#13;\" xml:space=\"vév\" at1=\"\" ID=\"id481562\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 xmlns:b=\"urn:b\" ID=\"id481562\" at1=\"\" xml:space=\"vév\" b:at2=\"&#xD;\"></e3>"
+        },
+        {
+            "xml": "<c:e0 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:x=\"urn:a\" c:at2=\"&gt;\" ID=\"id428392\"></c:e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<c:e0 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id428392\" c:at2=\">\"></c:e0>"
+        },
+        {
+            "xml": "<a:e1 xmlns:a=\"urn:b\" ID=\"id235767\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<a:e1 xmlns:a=\"urn:b\" ID=\"id235767\"></a:e1>"
+        },
+        {
+            "xml": "<saml:e3 xmlns:saml=\"urn:b\" at2=\"&quot; &lt;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e3 xmlns:saml=\"urn:b\" at2=\"&quot; &lt;\"></saml:e3>"
+        },
+        {
+            "xml": "<c:e0 xmlns:c=\"urn:c\" at0=\"&#10;&lt;\" at1=\"\"></c:e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<c:e0 xmlns:c=\"urn:c\" at0=\"&#xA;&lt;\" at1=\"\"></c:e0>"
+        },
+        {
+            "xml": "<e3></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3></e3>"
+        },
+        {
+            "xml": "<e0/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0></e0>"
+        },
+        {
+            "xml": "<e3 ID=\"id580231\"><!----></e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 ID=\"id580231\"></e3>"
+        },
+        {
+            "xml": "<a:e1 xmlns:c=\"urn:x?y=1\" xmlns:a=\"urn:c\" a:at0=\"&#9;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "#default"
+            ],
+            "expected": "<a:e1 xmlns:a=\"urn:c\" a:at0=\"&#x9;\"></a:e1>"
+        },
+        {
+            "xml": "<a:e0 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" at1=\"&amp;&gt;\" ID=\"id494896\"><!----><![CDATA[x<y&z]]></a:e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "b",
+                "c",
+                "#default"
+            ],
+            "expected": "<a:e0 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"id494896\" at1=\"&amp;>\"><!---->x&lt;y&amp;z</a:e0>"
+        },
+        {
+            "xml": "<a:e1 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\"><ds:e0 xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\"/></a:e1>",
+            "idx": 1,
+            "wc": true,
+            "pl": [
+                "b"
+            ],
+            "expected": "<ds:e0 xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\"></ds:e0>"
+        },
+        {
+            "xml": "<e2 at1=\"\" ID=\"id706724\"></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "b",
+                "c",
+                "zz"
+            ],
+            "expected": "<e2 ID=\"id706724\" at1=\"\"></e2>"
+        },
+        {
+            "xml": "<e3 xmlns:ds=\"urn:c\" at2=\"\" at1=\"&amp;&#10;\" ds:at3=\"\"><saml:e1 xmlns:ds=\"urn:c\" xmlns:saml=\"urn:a\"></saml:e1></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:ds=\"urn:c\" at1=\"&amp;&#xA;\" at2=\"\" ds:at3=\"\"><saml:e1 xmlns:saml=\"urn:a\"></saml:e1></e3>"
+        },
+        {
+            "xml": "<c:e3 xmlns:x=\"urn:b\" xmlns:c=\"urn:x?y=1\" at2=\"'\" ID=\"id746543\"></c:e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<c:e3 xmlns:c=\"urn:x?y=1\" ID=\"id746543\" at2=\"'\"></c:e3>"
+        },
+        {
+            "xml": "<e0 at0=\"&#10;\" at1=\"&#10;\" ID=\"id601834\"><![CDATA[x<y&z]]></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 ID=\"id601834\" at0=\"&#xA;\" at1=\"&#xA;\">x&lt;y&amp;z</e0>"
+        },
+        {
+            "xml": "<e1 at2=\"&amp;\" xml:base=\"&amp;\"><!----><![CDATA[x<y&z]]></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 at2=\"&amp;\" xml:base=\"&amp;\"><!---->x&lt;y&amp;z</e1>"
+        },
+        {
+            "xml": "<b:e1 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:ds=\"urn:b\" xml:lang=\"&gt;\"><![CDATA[x<y&z]]><c:e1 xmlns:a=\"urn:c\" xmlns=\"urn:d1\"></c:e1></b:e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<b:e1 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" xml:lang=\">\">x&lt;y&amp;z<c:e1 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\"></c:e1></b:e1>"
+        },
+        {
+            "xml": "<c:e3 xmlns:c=\"urn:c\" at3=\"\"><!--&lt;--></c:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<c:e3 xmlns:c=\"urn:c\" at3=\"\"></c:e3>"
+        },
+        {
+            "xml": "<saml:e3 xmlns:saml=\"urn:b\" saml:at0=\"&gt;\" saml:at2=\"&#13;&#13;\" at2=\"\" ID=\"id530308\"></saml:e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<saml:e3 xmlns:saml=\"urn:b\" ID=\"id530308\" at2=\"\" saml:at0=\">\" saml:at2=\"&#xD;&#xD;\"></saml:e3>"
+        },
+        {
+            "xml": "<e1 xmlns:b=\"urn:b\" xmlns=\"urn:d0\" at0=\"v\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d0\" at0=\"v\"></e1>"
+        },
+        {
+            "xml": "<e1/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1></e1>"
+        },
+        {
+            "xml": "<e1 xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:saml=\"urn:b\" at2=\"'\" at0=\" \"></e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "c",
+                "x",
+                "zz"
+            ],
+            "expected": "<e1 at0=\" \" at2=\"'\"></e1>"
+        },
+        {
+            "xml": "<e2 at1=\"&amp; v\" at3=\"'&#10;&lt;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 at1=\"&amp; v\" at3=\"'&#xA;&lt;\"></e2>"
+        },
+        {
+            "xml": "<e3 xmlns:saml=\"urn:x?y=1\" saml:at2=\"&#9;'&amp;\" saml:at3=\"\" ID=\"id8765\"><![CDATA[x<y&z]]><e0 xmlns:ds=\"urn:x?y=1\" xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" saml:at3=\"&quot; &lt;\" at0=\"'\" ID=\"id530730\"><!--𝄞--><!--\t]]&gt;--></e0></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:saml=\"urn:x?y=1\" ID=\"id8765\" saml:at2=\"&#x9;'&amp;\" saml:at3=\"\">x&lt;y&amp;z<e0 ID=\"id530730\" at0=\"'\" saml:at3=\"&quot; &lt;\"><!--𝄞--><!--\t]]&gt;--></e0></e3>"
+        },
+        {
+            "xml": "<e1 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1></e1>"
+        },
+        {
+            "xml": "<ds:e1 xmlns:ds=\"urn:x?y=1\" at3=\"&gt;\" ds:at3=\"&#10;&#9;\" ID=\"id942483\"><!--𝄞&#13;--><e1 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" xmlns=\"urn:d2\" a:at2=\"\" at1=\"&amp;&#10;\" ID=\"id516896\"></e1></ds:e1>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<ds:e1 xmlns:ds=\"urn:x?y=1\" ID=\"id942483\" at3=\">\" ds:at3=\"&#xA;&#x9;\"><!--𝄞&#13;--><e1 xmlns=\"urn:d2\" xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"id516896\" at1=\"&amp;&#xA;\" a:at2=\"\"></e1></ds:e1>"
+        },
+        {
+            "xml": "<e0 at0=\"v\" xml:base=\"&lt; \" ID=\"id211041\"></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 ID=\"id211041\" at0=\"v\" xml:base=\"&lt; \"></e0>"
+        },
+        {
+            "xml": "<e0 xmlns=\"urn:d1\" at0=\"&lt;&#9;\"><![CDATA[x<y&z]]></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e0 xmlns=\"urn:d1\" at0=\"&lt;&#x9;\">x&lt;y&amp;z</e0>"
+        },
+        {
+            "xml": "<e2 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\" x:at2=\" é\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 xmlns:x=\"http://www.w3.org/2000/09/xmldsig#\" x:at2=\" é\"></e2>"
+        },
+        {
+            "xml": "<b:e0 xmlns:saml=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:b=\"urn:x?y=1\" at0=\"\" saml:at3=\"&#9;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e0 xmlns:b=\"urn:x?y=1\" xmlns:saml=\"http://www.w3.org/2000/09/xmldsig#\" at0=\"\" saml:at3=\"&#x9;\"></b:e0>"
+        },
+        {
+            "xml": "<e3 xmlns:ds=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:b=\"urn:x?y=1\" at2=\"&amp;'\" xml:space=\" \"><!--&amp;'-->&#13;'</e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 at2=\"&amp;'\" xml:space=\" \">&#xD;'</e3>"
+        },
+        {
+            "xml": "<e2 at3=\"\" ID=\"id322038\"><e0 xmlns:ds=\"urn:a\" xmlns=\"urn:d2\" ds:at1=\"\" ds:at3=\"&amp;\" ID=\"id941835\"/></e2>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 xmlns=\"urn:d2\" xmlns:ds=\"urn:a\" ID=\"id941835\" ds:at1=\"\" ds:at3=\"&amp;\"></e0>"
+        },
+        {
+            "xml": "<a:e2 xmlns:a=\"urn:a\"><e2 xmlns:b=\"urn:b\" xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" xml:base=\"&lt; \"><c:e2 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:c=\"urn:c\" xmlns=\"urn:d0\" b:at2=\"&#13;&quot;\"><c:e3 xmlns:c=\"urn:b\" xml:lang=\"\" ID=\"id661132\"><![CDATA[x<y&z]]>'</c:e3></c:e2></e2><!--\t--></a:e2>",
+            "idx": 3,
+            "wc": false,
+            "pl": [],
+            "expected": "<c:e3 xmlns:c=\"urn:b\" ID=\"id661132\" xml:lang=\"\">x&lt;y&amp;z'</c:e3>"
+        },
+        {
+            "xml": "<e3><![CDATA[x<y&z]]></e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3>x&lt;y&amp;z</e3>"
+        },
+        {
+            "xml": "<e0 xmlns:saml=\"urn:c\" xmlns:ds=\"urn:c\" saml:at2=\"'&amp;&#9;\" at0=\"\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "c",
+                "zz"
+            ],
+            "expected": "<e0 xmlns:saml=\"urn:c\" at0=\"\" saml:at2=\"'&amp;&#x9;\"></e0>"
+        },
+        {
+            "xml": "<b:e1 xmlns:b=\"urn:c\" at0=\"\" ID=\"id390712\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e1 xmlns:b=\"urn:c\" ID=\"id390712\" at0=\"\"></b:e1>"
+        },
+        {
+            "xml": "<b:e3 xmlns:b=\"urn:a\" xmlns:x=\"urn:x?y=1\" xmlns=\"urn:d1\" x:at1=\"&#9;&lt;\"></b:e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<b:e3 xmlns:b=\"urn:a\" xmlns:x=\"urn:x?y=1\" x:at1=\"&#x9;&lt;\"></b:e3>"
+        },
+        {
+            "xml": "<e1 xmlns:x=\"urn:b\" xmlns:c=\"urn:x?y=1\" xmlns:b=\"http://www.w3.org/2000/09/xmldsig#\" at1=\" \" ID=\"id82303\"><!--&lt;&#13;&gt;--><e2 xmlns:c=\"urn:oasis:names:tc:SAML:2.0:assertion\" x:at1=\"&#9;\"></e2></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 ID=\"id82303\" at1=\" \"><e2 xmlns:x=\"urn:b\" x:at1=\"&#x9;\"></e2></e1>"
+        },
+        {
+            "xml": "<e0 at0=\"&#13;&quot;\" at1=\"&#10;\"></e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 at0=\"&#xD;&quot;\" at1=\"&#xA;\"></e0>"
+        },
+        {
+            "xml": "<e3 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" a:at3=\"&#10;&#9;&#10;\" at3=\"&lt;v\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" at3=\"&lt;v\" a:at3=\"&#xA;&#x9;&#xA;\"></e3>"
+        },
+        {
+            "xml": "<e1 at1=\"&quot;'\" ID=\"id507131\"><saml:e3 xmlns:c=\"urn:c\" xmlns:saml=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"id902981\"></saml:e3></e1>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e3 xmlns:saml=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"id902981\"></saml:e3>"
+        },
+        {
+            "xml": "<a:e0 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" a:at1=\"&gt;\" xml:lang=\"'&lt;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<a:e0 xmlns:a=\"http://www.w3.org/2000/09/xmldsig#\" a:at1=\">\" xml:lang=\"'&lt;\"></a:e0>"
+        },
+        {
+            "xml": "<saml:e3 xmlns:saml=\"urn:a\"><![CDATA[x<y&z]]><!--&amp;]]&gt;]]&gt;--><saml:e0 xmlns=\"urn:d2\"/></saml:e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<saml:e3 xmlns:saml=\"urn:a\">x&lt;y&amp;z<!--&amp;]]&gt;]]&gt;--><saml:e0></saml:e0></saml:e3>"
+        },
+        {
+            "xml": "<e1 xmlns=\"urn:d1\" ID=\"id358445\"></e1>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e1 xmlns=\"urn:d1\" ID=\"id358445\"></e1>"
+        },
+        {
+            "xml": "<e0 xmlns=\"urn:d0\" at3=\"\"><![CDATA[x<y&z]]><![CDATA[x<y&z]]></e0>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e0 xmlns=\"urn:d0\" at3=\"\">x&lt;y&amp;zx&lt;y&amp;z</e0>"
+        },
+        {
+            "xml": "<e2 xmlns:a=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:c=\"urn:c\" xml:space=\"&#9;\" ID=\"id766492\"><![CDATA[x<y&z]]><e0 xml:lang=\"&#9;\"/></e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 ID=\"id766492\" xml:space=\"&#x9;\">x&lt;y&amp;z<e0 xml:lang=\"&#x9;\"></e0></e2>"
+        },
+        {
+            "xml": "<a:e1 xmlns:a=\"urn:x?y=1\" a:at2=\"&quot;\"><e3 xmlns:b=\"urn:a\" at3=\"&#9;\"/><!--&#13;\"hello--><!--\"--></a:e1>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 at3=\"&#x9;\"></e3>"
+        },
+        {
+            "xml": "<e0 xmlns:ds=\"urn:b\" xmlns:b=\"urn:oasis:names:tc:SAML:2.0:assertion\" at1=\"\" ID=\"id493892\"><x:e3 xmlns:x=\"urn:a\" ds:at1=\"é\"></x:e3><![CDATA[x<y&z]]></e0>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "ds",
+                "x"
+            ],
+            "expected": "<e0 xmlns:ds=\"urn:b\" ID=\"id493892\" at1=\"\"><x:e3 xmlns:x=\"urn:a\" ds:at1=\"é\"></x:e3>x&lt;y&amp;z</e0>"
+        },
+        {
+            "xml": "<e3 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" xmlns=\"urn:d0\" c:at1=\"&gt;&#10;&#9;\">]]&gt;</e3>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "c",
+                "zz"
+            ],
+            "expected": "<e3 xmlns=\"urn:d0\" xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" c:at1=\">&#xA;&#x9;\">]]&gt;</e3>"
+        },
+        {
+            "xml": "<e3 xmlns:c=\"urn:c\" at0=\" &#9;\" c:at2=\"&#9;v \" ID=\"id919634\"></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:c=\"urn:c\" ID=\"id919634\" at0=\" &#x9;\" c:at2=\"&#x9;v \"></e3>"
+        },
+        {
+            "xml": "<e1 at1=\" \"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e1 at1=\" \"></e1>"
+        },
+        {
+            "xml": "<x:e3 xmlns:x=\"urn:a\" xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" x:at3=\"é&#13;\"><![CDATA[x<y&z]]></x:e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "#default"
+            ],
+            "expected": "<x:e3 xmlns:x=\"urn:a\" x:at3=\"é&#xD;\">x&lt;y&amp;z</x:e3>"
+        },
+        {
+            "xml": "<e2 xmlns:x=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:b=\"urn:x?y=1\" xmlns:saml=\"urn:a\" at2=\"&quot;&#10;&gt;\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2 at2=\"&quot;&#xA;>\"></e2>"
+        },
+        {
+            "xml": "<b:e1 xmlns:b=\"urn:b\" xmlns:saml=\"urn:a\" xmlns:a=\"urn:b\" at3=\"\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<b:e1 xmlns:b=\"urn:b\" at3=\"\"></b:e1>"
+        },
+        {
+            "xml": "<saml:e2 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:saml=\"urn:c\"></saml:e2>",
+            "idx": 0,
+            "wc": true,
+            "pl": [
+                "a",
+                "b",
+                "c",
+                "x"
+            ],
+            "expected": "<saml:e2 xmlns:c=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:saml=\"urn:c\"></saml:e2>"
+        },
+        {
+            "xml": "<e2 at3=\"&#9;'\" xml:space=\"vé\" ID=\"id673952\"><e2 xmlns:a=\"urn:a\"><![CDATA[x<y&z]]></e2></e2>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": "<e2>x&lt;y&amp;z</e2>"
+        },
+        {
+            "xml": "<e2 xmlns=\"urn:d1\" at1=\"&quot;\"><![CDATA[x<y&z]]>&#13;</e2>",
+            "idx": 0,
+            "wc": false,
+            "pl": [
+                "a",
+                "ds"
+            ],
+            "expected": "<e2 xmlns=\"urn:d1\" at1=\"&quot;\">x&lt;y&amp;z&#xD;</e2>"
+        },
+        {
+            "xml": "<e3 xmlns:b=\"urn:x?y=1\" at1=\"'&#13;&quot;\" b:at1=\"&#13;\"></e3>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<e3 xmlns:b=\"urn:x?y=1\" at1=\"'&#xD;&quot;\" b:at1=\"&#xD;\"></e3>"
+        },
+        {
+            "xml": "<e3 at2=\"&quot;\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<e3 at2=\"&quot;\"></e3>"
+        },
+        {
+            "xml": "<e3 xmlns:x=\"urn:c\" xmlns:c=\"urn:x?y=1\" xml:lang=\"&amp;\" c:at0=\"\" ID=\"id124190\"><e2 xmlns=\"urn:d0\" ID=\"id439327\"><!--\t'\t-->&amp;</e2></e3>",
+            "idx": 1,
+            "wc": true,
+            "pl": [
+                "c",
+                "#default"
+            ],
+            "expected": "<e2 xmlns=\"urn:d0\" xmlns:c=\"urn:x?y=1\" ID=\"id439327\"><!--\t'\t-->&amp;</e2>"
+        }
+    ]
+}

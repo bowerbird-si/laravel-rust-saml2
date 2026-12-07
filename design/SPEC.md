@@ -14,24 +14,28 @@ code is copied or translated from `robrichards/xmlseclibs`, OpenSSL, `libxml2`, 
 
 1. `laravel-rust-saml2-core` (`crates/core`):
    - Framework-free SAML 2.0 SP engine (`#![forbid(unsafe_code)]`, `#![deny(missing_docs)]`).
-   - Strict XML parser (`xml.rs`): size caps, DTD/ENTITY rejection, processing instruction
-     rejection, document-wide duplicate `ID` detection, and comment-splitting rejection in
-     `<NameID>` and `<AttributeValue>`.
+   - Strict XML parser (`xml.rs`): size caps, a lexical pre-scan bounding nesting depth (64) and
+     namespace inheritance, DTD/ENTITY rejection, processing instruction rejection,
+     document-wide duplicate `ID` detection, empty-prefix-binding rejection, and comment-splitting
+     rejection in every identity-bearing text value.
    - Exclusive C14N (`c14n.rs`): W3C Exclusive XML Canonicalization 1.0 (`xml-exc-c14n#` and
      `xml-exc-c14n#WithComments`) with `InclusiveNamespaces PrefixList`, exact written prefix
      preservation, namespace deduplication, `(ns_uri, local_name)` attribute sorting, canonical
-     escaping, and expanded empty elements.
+     escaping, and expanded empty elements; bounded depth, `PrefixList` length and output size,
+     linear in the number of elements. Checked against libxml2 with a differential corpus.
    - Cryptography (`crypto.rs`): `ring`, `der`, `spki`, and `pem-rfc7468` backing X.509
      certificate parsing, RSA-SHA256/384/512 and ECDSA-P256-SHA256 / ECDSA-P384-SHA384 (IEEE P1363
      raw `r || s`) verification and signing, and SHA-256/384/512 digests.
    - XML-DSig (`xmldsig.rs`): strict direct-child enveloped signature verification and generation
-     requiring one `<ds:Reference URI="#<target_ID>">`, allowed transforms only
-     (`enveloped-signature` and Exclusive C14N), pinned algorithms, constant-time digest checks,
-     and configured IdP certificate rollover.
+     requiring the exact schema shape (`SignedInfo`, `SignatureValue`, optional `KeyInfo`; one
+     `<ds:Reference URI="#<target_ID>">`; transforms exactly `enveloped-signature` then Exclusive
+     C14N), pinned algorithms, RSA 2048–8192-bit / P-256 / P-384 keys, constant-time digest
+     checks, and configured IdP certificate rollover.
    - Bindings (`binding.rs`): HTTP-Redirect raw DEFLATE (pure-Rust `flate2`/`miniz_oxide`) with
      bounded streaming inflation, Base64, RFC 3986 percent-encoding, raw query-string signature
-     verification per SAML 2.0 Bindings section 3.4.4.1, HTTP-POST payloads, and `RelayState`
-     open-redirect validation.
+     verification per SAML 2.0 Bindings section 3.4.4.1 (rejecting duplicate, conflicting or
+     percent-encoded binding parameters), HTTP-POST payloads, `RelayState` open-redirect
+     validation, and `https`-by-default endpoint URL validation.
    - Metadata (`metadata.rs`): SP metadata XML builder with optional signing `KeyDescriptor` and
      enveloped signature, and IdP metadata XML parser with entity selection and rollover
      certificates.
@@ -53,3 +57,10 @@ code is copied or translated from `robrichards/xmlseclibs`, OpenSSL, `libxml2`, 
   `Saml2ClientConfig` values explicitly.
 - SHA-1 algorithms (`rsa-sha1`, `sha1`), symmetric `hmac-*`, and `certFingerprint`-only trust:
   excluded by design.
+
+## Security design
+
+The threat model, with every mitigation and its tests, is [`threat-model.md`](threat-model.md).
+`fuzz/` holds three `cargo fuzz` targets (`xml_and_c14n`, `saml_response`,
+`metadata_and_bindings`) with committed seed corpora; `fuzz/make_seeds.py` regenerates the seeds
+from the PHP fixtures.

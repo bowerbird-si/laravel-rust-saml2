@@ -88,6 +88,10 @@ pub struct Saml2Config {
     /// Allow unsolicited IdP-initiated responses (`SAML2_ALLOW_UNSOLICITED_RESPONSES`, default `false`).
     #[env("SAML2_ALLOW_UNSOLICITED_RESPONSES", default = false)]
     pub allow_unsolicited_responses: bool,
+    /// Accept plain `http://` SP/IdP endpoint URLs on non-loopback hosts
+    /// (`SAML2_ALLOW_INSECURE_HTTP`, default `false`; `localhost` is always allowed).
+    #[env("SAML2_ALLOW_INSECURE_HTTP", default = false)]
+    pub allow_insecure_http: bool,
     /// Allowed clock skew in seconds (`SAML2_CLOCK_SKEW_SECONDS`, default `180`, max `600`).
     #[env("SAML2_CLOCK_SKEW_SECONDS", default = 180)]
     pub clock_skew_seconds: u64,
@@ -144,8 +148,9 @@ impl fmt::Debug for Saml2Config {
             .field("logout_responses_signed", &self.logout_responses_signed)
             .field("sign_metadata", &self.sign_metadata)
             .field("allow_unsolicited_responses", &self.allow_unsolicited_responses)
+            .field("allow_insecure_http", &self.allow_insecure_http)
             .field("clock_skew_seconds", &self.clock_skew_seconds)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -203,6 +208,7 @@ impl Saml2Config {
             logout_responses_signed: self.logout_responses_signed,
             sign_metadata: self.sign_metadata,
             allow_unsolicited_responses: self.allow_unsolicited_responses,
+            allow_insecure_http_endpoints: self.allow_insecure_http,
             clock_skew: Duration::from_secs(self.clock_skew_seconds),
             requested_authn_context: parse_authn_context(&self.idp_authn_context),
             ..SecurityConfig::default()

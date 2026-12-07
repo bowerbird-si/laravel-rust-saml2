@@ -7,7 +7,7 @@ use std::sync::Arc;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use der::asn1::{ContextSpecific, ObjectIdentifier, UintRef};
-use der::{Decode, Reader, SliceReader, Tag, TagNumber};
+use der::{Decode, Reader, SliceReader, Tag, TagNumber, Tagged};
 use ring::digest;
 use ring::rand::SystemRandom;
 use ring::signature::{
@@ -20,6 +20,11 @@ use spki::SubjectPublicKeyInfoRef;
 use zeroize::Zeroizing;
 
 use crate::error::{Result, Saml2Error};
+
+/// Smallest accepted RSA modulus, counted in significant bits.
+const MIN_RSA_BITS: usize = 2048;
+/// Largest accepted RSA modulus, counted in significant bits (bounds verification cost).
+const MAX_RSA_BITS: usize = 8192;
 
 const OID_RSA_ENCRYPTION: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.2.840.113549.1.1.1");
 const OID_EC_PUBLIC_KEY: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.2.840.10045.2.1");
@@ -168,7 +173,7 @@ pub struct X509Certificate {
 impl fmt::Debug for X509Certificate {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let kind = match &self.key {
-            PublicKeyMaterial::Rsa { n, .. } => format!("RSA-{}bit", n.len() * 8),
+            PublicKeyMaterial::Rsa { n, .. } => format!("RSA-{}bit", significant_bits(n)),
             PublicKeyMaterial::EcP256(_) => "ECDSA-P256".to_owned(),
             PublicKeyMaterial::EcP384(_) => "ECDSA-P384".to_owned(),
         };
@@ -360,6 +365,20 @@ impl SigningKey {
         }
     }
 
+    /// Returns `true` when this key can sign with `algorithm` (RSA keys sign `RSA-SHA*`, P-256
+    /// keys `ECDSA-SHA256`, P-384 keys `ECDSA-SHA384`).
+    #[must_use]
+    pub fn supports(&self, algorithm: SignatureAlgorithm) -> bool {
+        matches!(
+            (self.inner.as_ref(), algorithm),
+            (
+                SigningKeyInner::Rsa(_),
+                SignatureAlgorithm::RsaSha256 | SignatureAlgorithm::RsaSha384 | SignatureAlgorithm::RsaSha512
+            ) | (SigningKeyInner::EcP256(_), SignatureAlgorithm::EcdsaSha256)
+                | (SigningKeyInner::EcP384(_), SignatureAlgorithm::EcdsaSha384)
+        )
+    }
+
     /// Signs `message` with `algorithm`.
     pub fn sign(&self, algorithm: SignatureAlgorithm, message: &[u8]) -> Result<Vec<u8>> {
         let rng = SystemRandom::new();
@@ -461,6 +480,14 @@ fn parse_spki_der(der_bytes: &[u8]) -> Result<PublicKeyMaterial> {
 
     let alg_oid = spki.algorithm.oid;
     if alg_oid == OID_RSA_ENCRYPTION {
+        // RFC 3279 §2.3.1: rsaEncryption parameters MUST be NULL (absence is tolerated).
+        if let Some(params) = spki.algorithm.parameters
+            && !(params.tag() == Tag::Null && params.value().is_empty())
+        {
+            return Err(Saml2Error::InvalidKey(
+                "rsaEncryption SPKI parameters must be NULL".to_owned(),
+            ));
+        }
         return parse_pkcs1_rsa_public_der(key_bytes);
     }
 
@@ -515,15 +542,31 @@ fn parse_pkcs1_rsa_public_der(der_bytes: &[u8]) -> Result<PublicKeyMaterial> {
         .finish()
         .map_err(|err| Saml2Error::InvalidKey(format!("trailing bytes in RSA key DER: {err}")))?;
 
-    if n.len() < 256 {
+    let bits = significant_bits(&n);
+    if !(MIN_RSA_BITS..=MAX_RSA_BITS).contains(&bits) {
         return Err(Saml2Error::InvalidKey(format!(
-            "RSA key modulus too small ({} bits; minimum 2048 bits required)",
-            n.len() * 8
+            "RSA key modulus is {bits} bits; {MIN_RSA_BITS} to {MAX_RSA_BITS} bits required"
         )));
     }
-    if e.is_empty() {
-        return Err(Saml2Error::InvalidKey("RSA public exponent is empty".to_owned()));
+    // ring accepts odd exponents in 3..2^33; reject anything else up front.
+    let e_bits = significant_bits(&e);
+    if !(2..=33).contains(&e_bits) || e.last().is_none_or(|b| b & 1 == 0) {
+        return Err(Saml2Error::InvalidKey(
+            "RSA public exponent must be odd and between 3 and 2^33".to_owned(),
+        ));
     }
 
     Ok(PublicKeyMaterial::Rsa { n, e })
+}
+
+/// Number of significant bits in a big-endian unsigned integer (leading zero bytes ignored).
+fn significant_bits(be: &[u8]) -> usize {
+    let mut iter = be.iter().skip_while(|b| **b == 0);
+    match iter.next() {
+        None => 0,
+        Some(first) => {
+            let rest = iter.count();
+            rest * 8 + (8 - first.leading_zeros() as usize)
+        }
+    }
 }

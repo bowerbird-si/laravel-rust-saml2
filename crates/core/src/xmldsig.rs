@@ -7,9 +7,12 @@
 //! - `<ds:Signature>` MUST be a direct child of the target element being verified.
 //! - `<ds:SignedInfo>` MUST contain exactly one `<ds:Reference>` whose `URI` equals
 //!   `#<target_element/@ID>`.
-//! - Only `enveloped-signature` (mandatory) and Exclusive C14N (`xml-exc-c14n#` or
-//!   `xml-exc-c14n#WithComments`) transforms are permitted; XPath, XSLT, and unknown transforms
-//!   are rejected.
+//! - `<ds:Signature>`, `<ds:SignedInfo>`, `<ds:Reference>` and `<ds:Transforms>` must have exactly
+//!   the schema's children in order (one each; `<ds:KeyInfo>` optional; no `<ds:Object>`, no
+//!   foreign or duplicate elements).
+//! - `<ds:Transforms>` must be exactly `enveloped-signature` followed by one Exclusive C14N
+//!   transform (`xml-exc-c14n#` or `xml-exc-c14n#WithComments`); XPath, XSLT, inclusive C14N,
+//!   duplicate and unknown transforms are rejected.
 //! - Algorithm pinning: SHA-1 (`rsa-sha1`, `sha1`), HMAC, and any algorithm not in
 //!   `allowed_algorithms` are rejected.
 //! - Embedded `<ds:KeyInfo>` is never trusted to choose a verification key; verification uses
@@ -21,10 +24,10 @@ use roxmltree::Node;
 use subtle::ConstantTimeEq;
 
 use crate::c14n::{C14nMode, canonicalize_node, parse_prefix_list};
-use crate::constants::{NS_DS, NS_EXC_C14N, TRANSFORM_ENVELOPED_SIGNATURE};
+use crate::constants::{MAX_PREFIX_LIST_ENTRIES, NS_DS, NS_EXC_C14N, TRANSFORM_ENVELOPED_SIGNATURE};
 use crate::crypto::{DigestAlgorithm, SignatureAlgorithm, SigningKey, X509Certificate};
 use crate::error::{Result, Saml2Error};
-use crate::xml::{direct_children, parse_strict_xml_default, strict_element_text};
+use crate::xml::{direct_children, escape_xml_attr, parse_strict_xml_default, strict_element_text};
 
 /// Metadata returned after a valid enveloped XML-DSig signature is cryptographically verified.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,63 +87,51 @@ pub fn verify_enveloped_signature(
     }
     let sig_node = sig_nodes[0];
 
-    // Exactly one <ds:SignedInfo> and one <ds:SignatureValue>.
-    let signed_info_nodes = direct_children(sig_node, NS_DS, "SignedInfo");
-    if signed_info_nodes.len() != 1 {
-        return Err(Saml2Error::SignatureStructure(
-            "expected exactly one `<ds:SignedInfo>` inside `<ds:Signature>`".to_owned(),
-        ));
+    // <ds:Signature> = SignedInfo, SignatureValue, KeyInfo? — nothing else (no <ds:Object>,
+    // no foreign elements a different verifier could be confused by).
+    let sig_children = element_children(sig_node);
+    let (signed_info, sig_val_node) = match sig_children.as_slice() {
+        [si, sv] | [si, sv, _] => (*si, *sv),
+        _ => {
+            return Err(structure(
+                "`<ds:Signature>` must contain exactly `<ds:SignedInfo>`, `<ds:SignatureValue>` and an optional `<ds:KeyInfo>`",
+            ));
+        }
+    };
+    expect_ds(signed_info, "SignedInfo")?;
+    expect_ds(sig_val_node, "SignatureValue")?;
+    if let Some(&key_info) = sig_children.get(2) {
+        // Parsed for shape only; embedded keys are never used to verify.
+        expect_ds(key_info, "KeyInfo")?;
     }
-    let signed_info = signed_info_nodes[0];
 
-    let sig_val_nodes = direct_children(sig_node, NS_DS, "SignatureValue");
-    if sig_val_nodes.len() != 1 {
-        return Err(Saml2Error::SignatureStructure(
-            "expected exactly one `<ds:SignatureValue>` inside `<ds:Signature>`".to_owned(),
+    // <ds:SignedInfo> = CanonicalizationMethod, SignatureMethod, Reference — exactly one each.
+    let si_children = element_children(signed_info);
+    let [c14n_node, sig_method_node, reference] = si_children.as_slice() else {
+        return Err(structure(
+            "`<ds:SignedInfo>` must contain exactly one `<ds:CanonicalizationMethod>`, `<ds:SignatureMethod>` and `<ds:Reference>`",
         ));
-    }
-    let sig_val_node = sig_val_nodes[0];
+    };
+    let (c14n_node, sig_method_node, reference) = (*c14n_node, *sig_method_node, *reference);
+    expect_ds(c14n_node, "CanonicalizationMethod")?;
+    expect_ds(sig_method_node, "SignatureMethod")?;
+    expect_ds(reference, "Reference")?;
 
-    // CanonicalizationMethod on <ds:SignedInfo>.
-    let c14n_nodes = direct_children(signed_info, NS_DS, "CanonicalizationMethod");
-    if c14n_nodes.len() != 1 {
-        return Err(Saml2Error::SignatureStructure(
-            "expected exactly one `<ds:CanonicalizationMethod>` in `<ds:SignedInfo>`".to_owned(),
-        ));
-    }
-    let c14n_alg_uri = c14n_nodes[0].attribute("Algorithm").ok_or_else(|| {
-        Saml2Error::SignatureStructure(
-            "`<ds:CanonicalizationMethod>` is missing `Algorithm` attribute".to_owned(),
-        )
-    })?;
+    let c14n_alg_uri = algorithm_attr(c14n_node, "ds:CanonicalizationMethod")?;
     let signed_info_c14n_mode = C14nMode::from_uri(c14n_alg_uri)?;
-    let signed_info_prefix_list = extract_inclusive_prefix_list(c14n_nodes[0])?;
+    let signed_info_prefix_list = extract_inclusive_prefix_list(c14n_node)?;
 
-    // SignatureMethod on <ds:SignedInfo>.
-    let sig_method_nodes = direct_children(signed_info, NS_DS, "SignatureMethod");
-    if sig_method_nodes.len() != 1 {
-        return Err(Saml2Error::SignatureStructure(
-            "expected exactly one `<ds:SignatureMethod>` in `<ds:SignedInfo>`".to_owned(),
-        ));
+    // <ds:SignatureMethod> takes no parameters (rejects HMACOutputLength truncation tricks).
+    if !element_children(sig_method_node).is_empty() {
+        return Err(structure("`<ds:SignatureMethod>` must not have child elements"));
     }
-    let sig_method_uri = sig_method_nodes[0].attribute("Algorithm").ok_or_else(|| {
-        Saml2Error::SignatureStructure("`<ds:SignatureMethod>` is missing `Algorithm` attribute".to_owned())
-    })?;
+    let sig_method_uri = algorithm_attr(sig_method_node, "ds:SignatureMethod")?;
     let sig_alg = SignatureAlgorithm::from_uri(sig_method_uri)?;
     if !allowed_algorithms.contains(&sig_alg) {
         return Err(Saml2Error::UnsupportedAlgorithm(sig_method_uri.to_owned()));
     }
 
-    // Exactly one <ds:Reference> targeting `#<target_id>`.
-    let ref_nodes = direct_children(signed_info, NS_DS, "Reference");
-    if ref_nodes.len() != 1 {
-        return Err(Saml2Error::SignatureStructure(format!(
-            "expected exactly one `<ds:Reference>` in `<ds:SignedInfo>`, found {}",
-            ref_nodes.len()
-        )));
-    }
-    let reference = ref_nodes[0];
-
+    // <ds:Reference URI="#<target ID>"> — no same-document `URI=""`, no external URIs.
     let ref_uri = reference.attribute("URI").ok_or_else(|| {
         Saml2Error::SignatureStructure("`<ds:Reference>` is missing `URI` attribute".to_owned())
     })?;
@@ -151,81 +142,64 @@ pub fn verify_enveloped_signature(
         )));
     }
 
-    // Validate <ds:Transforms>.
-    let transforms_containers = direct_children(reference, NS_DS, "Transforms");
-    if transforms_containers.len() != 1 {
-        return Err(Saml2Error::SignatureStructure(
-            "expected exactly one `<ds:Transforms>` inside `<ds:Reference>`".to_owned(),
+    // <ds:Reference> = Transforms, DigestMethod, DigestValue — exactly one each.
+    let ref_children = element_children(reference);
+    let [transforms_node, digest_method_node, digest_value_node] = ref_children.as_slice() else {
+        return Err(structure(
+            "`<ds:Reference>` must contain exactly one `<ds:Transforms>`, `<ds:DigestMethod>` and `<ds:DigestValue>`",
         ));
-    }
-    let transform_nodes = direct_children(transforms_containers[0], NS_DS, "Transform");
-    if transform_nodes.is_empty() || transform_nodes.len() > 2 {
+    };
+    let (transforms_node, digest_method_node, digest_value_node) =
+        (*transforms_node, *digest_method_node, *digest_value_node);
+    expect_ds(transforms_node, "Transforms")?;
+    expect_ds(digest_method_node, "DigestMethod")?;
+    expect_ds(digest_value_node, "DigestValue")?;
+
+    // <ds:Transforms> = enveloped-signature, then one Exclusive C14N transform. Nothing else: no
+    // XPath, XSLT, Base64, inclusive C14N, duplicates or reordering.
+    let transform_nodes = element_children(transforms_node);
+    let [enveloped_node, c14n_transform_node] = transform_nodes.as_slice() else {
         return Err(Saml2Error::SignatureStructure(format!(
-            "expected 1 or 2 `<ds:Transform>` entries, found {}",
+            "expected exactly 2 `<ds:Transform>` entries (enveloped-signature, Exclusive C14N), found {}",
             transform_nodes.len()
         )));
-    }
+    };
+    let (enveloped_node, c14n_transform_node) = (*enveloped_node, *c14n_transform_node);
+    expect_ds(enveloped_node, "Transform")?;
+    expect_ds(c14n_transform_node, "Transform")?;
 
-    let mut has_enveloped = false;
-    let mut ref_c14n_mode: Option<C14nMode> = None;
-    let mut ref_prefix_list: Vec<String> = Vec::new();
-
-    for tnode in transform_nodes {
-        let alg = tnode.attribute("Algorithm").ok_or_else(|| {
-            Saml2Error::SignatureStructure("`<ds:Transform>` is missing `Algorithm` attribute".to_owned())
-        })?;
-
-        if alg == TRANSFORM_ENVELOPED_SIGNATURE {
-            if has_enveloped {
-                return Err(Saml2Error::SignatureStructure(
-                    "duplicate enveloped-signature transform".to_owned(),
-                ));
-            }
-            has_enveloped = true;
-        } else if let Ok(mode) = C14nMode::from_uri(alg) {
-            if ref_c14n_mode.is_some() {
-                return Err(Saml2Error::SignatureStructure(
-                    "duplicate canonicalization transform".to_owned(),
-                ));
-            }
-            ref_c14n_mode = Some(mode);
-            ref_prefix_list = extract_inclusive_prefix_list(tnode)?;
+    let enveloped_alg = algorithm_attr(enveloped_node, "ds:Transform")?;
+    if enveloped_alg != TRANSFORM_ENVELOPED_SIGNATURE {
+        return Err(if C14nMode::from_uri(enveloped_alg).is_ok() {
+            structure("the enveloped-signature transform must come first")
         } else {
-            return Err(Saml2Error::UnsupportedTransform(alg.to_owned()));
-        }
+            Saml2Error::UnsupportedTransform(enveloped_alg.to_owned())
+        });
+    }
+    if !element_children(enveloped_node).is_empty() {
+        return Err(structure("the enveloped-signature transform takes no parameters"));
     }
 
-    if !has_enveloped {
-        return Err(Saml2Error::SignatureStructure(
-            "enveloped-signature transform is required".to_owned(),
-        ));
+    let c14n_transform_alg = algorithm_attr(c14n_transform_node, "ds:Transform")?;
+    if c14n_transform_alg == TRANSFORM_ENVELOPED_SIGNATURE {
+        return Err(structure("duplicate enveloped-signature transform"));
     }
-
-    let effective_ref_c14n = ref_c14n_mode.unwrap_or(C14nMode::Exclusive);
+    let effective_ref_c14n = C14nMode::from_uri(c14n_transform_alg)
+        .map_err(|_| Saml2Error::UnsupportedTransform(c14n_transform_alg.to_owned()))?;
+    let ref_prefix_list = extract_inclusive_prefix_list(c14n_transform_node)?;
 
     // DigestMethod & DigestValue.
-    let digest_method_nodes = direct_children(reference, NS_DS, "DigestMethod");
-    if digest_method_nodes.len() != 1 {
-        return Err(Saml2Error::SignatureStructure(
-            "expected exactly one `<ds:DigestMethod>` in `<ds:Reference>`".to_owned(),
-        ));
+    if !element_children(digest_method_node).is_empty() {
+        return Err(structure("`<ds:DigestMethod>` must not have child elements"));
     }
-    let digest_uri = digest_method_nodes[0].attribute("Algorithm").ok_or_else(|| {
-        Saml2Error::SignatureStructure("`<ds:DigestMethod>` is missing `Algorithm` attribute".to_owned())
-    })?;
+    let digest_uri = algorithm_attr(digest_method_node, "ds:DigestMethod")?;
     let digest_alg = DigestAlgorithm::from_uri(digest_uri)?;
 
-    let digest_val_nodes = direct_children(reference, NS_DS, "DigestValue");
-    if digest_val_nodes.len() != 1 {
-        return Err(Saml2Error::SignatureStructure(
-            "expected exactly one `<ds:DigestValue>` in `<ds:Reference>`".to_owned(),
-        ));
-    }
-    let digest_b64 = strict_element_text(digest_val_nodes[0], "ds:DigestValue")?;
+    let digest_b64 = strict_element_text(digest_value_node, "ds:DigestValue")?;
     let expected_digest = decode_base64_whitespace_tolerant(&digest_b64)?;
 
-    // Step 1: Verify cryptographic signature over canonicalized <ds:SignedInfo> first, or verify
-    // digest and signature together. Checking both ensures neither is bypassed.
+    // Verify the cryptographic signature over canonicalized <ds:SignedInfo> first, then the
+    // reference digest. Both must pass.
     let sig_b64 = strict_element_text(sig_val_node, "ds:SignatureValue")?;
     let sig_bytes = decode_base64_whitespace_tolerant(&sig_b64)?;
 
@@ -307,7 +281,7 @@ pub fn sign_enveloped_xml(
         ns_ds = NS_DS,
         c14n = C14nMode::Exclusive.uri(),
         sig_alg = sig_alg.uri(),
-        id = target_id,
+        id = escape_xml_attr(target_id),
         enveloped = TRANSFORM_ENVELOPED_SIGNATURE,
         digest_alg = digest_alg.uri(),
         digest = digest_b64,
@@ -363,22 +337,68 @@ pub fn sign_enveloped_xml(
     Ok(signed_xml)
 }
 
+/// Reads the optional single `<ec:InclusiveNamespaces PrefixList="...">` parameter of a C14N
+/// method. Any other child element, or more than one, is rejected.
 fn extract_inclusive_prefix_list(node: Node<'_, '_>) -> Result<Vec<String>> {
-    let inc_nodes = direct_children(node, NS_EXC_C14N, "InclusiveNamespaces");
-    if inc_nodes.len() > 1 {
-        return Err(Saml2Error::SignatureStructure(
-            "expected at most one `<ec:InclusiveNamespaces>` element".to_owned(),
-        ));
+    let children = element_children(node);
+    let inc = match children.as_slice() {
+        [] => return Ok(Vec::new()),
+        [inc]
+            if inc.tag_name().namespace() == Some(NS_EXC_C14N)
+                && inc.tag_name().name() == "InclusiveNamespaces" =>
+        {
+            *inc
+        }
+        _ => {
+            return Err(structure(
+                "a canonicalization method may only carry one `<ec:InclusiveNamespaces>` parameter",
+            ));
+        }
+    };
+    if !element_children(inc).is_empty() {
+        return Err(structure("`<ec:InclusiveNamespaces>` must be empty"));
     }
-    if let Some(inc) = inc_nodes.first()
-        && let Some(raw) = inc.attribute("PrefixList")
-    {
-        return Ok(parse_prefix_list(raw)
-            .into_iter()
-            .map(ToOwned::to_owned)
-            .collect());
+    let prefixes: Vec<String> = inc
+        .attribute("PrefixList")
+        .map(parse_prefix_list)
+        .unwrap_or_default()
+        .into_iter()
+        .map(ToOwned::to_owned)
+        .collect();
+    if prefixes.len() > MAX_PREFIX_LIST_ENTRIES {
+        return Err(Saml2Error::SignatureStructure(format!(
+            "`<ec:InclusiveNamespaces>` PrefixList has more than {MAX_PREFIX_LIST_ENTRIES} entries"
+        )));
     }
-    Ok(Vec::new())
+    Ok(prefixes)
+}
+
+/// All element children of `node`, in document order.
+fn element_children<'a, 'input>(node: Node<'a, 'input>) -> Vec<Node<'a, 'input>> {
+    node.children().filter(Node::is_element).collect()
+}
+
+/// Requires `node` to be the XML-DSig element `local_name`.
+fn expect_ds(node: Node<'_, '_>, local_name: &str) -> Result<()> {
+    if node.tag_name().namespace() == Some(NS_DS) && node.tag_name().name() == local_name {
+        Ok(())
+    } else {
+        Err(Saml2Error::SignatureStructure(format!(
+            "expected `<ds:{local_name}>`, found `<{}>`",
+            node.tag_name().name()
+        )))
+    }
+}
+
+/// The required `Algorithm` attribute of an XML-DSig method element.
+fn algorithm_attr<'a>(node: Node<'a, '_>, label: &str) -> Result<&'a str> {
+    node.attribute("Algorithm").ok_or_else(|| {
+        Saml2Error::SignatureStructure(format!("`<{label}>` is missing `Algorithm` attribute"))
+    })
+}
+
+fn structure(message: &str) -> Saml2Error {
+    Saml2Error::SignatureStructure(message.to_owned())
 }
 
 fn decode_base64_whitespace_tolerant(raw: &str) -> Result<Vec<u8>> {

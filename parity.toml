@@ -55,6 +55,9 @@ tests = [
   "conformance/cases/c14n.json#c14n-subtree-by-id-with-prefix-list",
   "conformance/cases/c14n.json#c14n-sibling-ns-not-leaked",
   "conformance/cases/c14n.json#c14n-realistic-signed-info",
+  "crates/core/tests/c14n_differential.rs::exclusive_c14n_matches_libxml2_on_random_documents",
+  "crates/core/tests/hardening.rs::c14n_spec_edge_cases",
+  "crates/core/tests/hardening.rs::enveloped_transform_excludes_only_the_signature_being_verified",
 ]
 
 [[ability]]
@@ -71,6 +74,7 @@ tests = [
   "conformance/cases/response.json#resp-rsa-sha256-dual-signed",
   "crates/core/tests/xsw_corpus.rs::xsw_1_through_8_ecdsa_p256_corpus",
   "crates/core/tests/xsw_corpus.rs::xsw_1_through_8_php_rsa2048_corpus",
+  "crates/core/tests/hardening.rs::message_signed_only_still_extracts_from_the_single_direct_assertion",
 ]
 
 [[ability]]
@@ -78,9 +82,13 @@ id = "algorithm-pinning-and-no-fingerprint-only"
 upstream = "OneLogin\\Saml2\\Settings security defaults (SHA-1 algorithms and certFingerprint-only validation)"
 status = "diverged"
 core = true
-reason = "Security hardening: Rust unconditionally rejects SHA-1 (`rsa-sha1`, `sha1`), `hmac-*`, unknown algorithms, XPath/XSLT transforms, and `certFingerprint`-only validation, and fails closed if both `want_assertions_signed` and `want_messages_signed` are disabled."
+reason = "Security hardening: Rust unconditionally rejects SHA-1 (`rsa-sha1`, `sha1`), `hmac-*`, unknown algorithms, XPath/XSLT/inclusive-C14N transforms, any `<ds:Signature>` that deviates from the schema shape (`<ds:Object>`, extra or reordered children), RSA keys outside 2048–8192 bits, and `certFingerprint`-only validation, and fails closed if both `want_assertions_signed` and `want_messages_signed` are disabled."
 tests = [
   "crates/core/tests/xsw_corpus.rs::rejects_sha1_downgrade_hmac_xpath_dtd_xxe_pi_and_deflate_zip_bomb",
+  "crates/core/tests/hardening.rs::signature_structure_must_match_the_schema_exactly",
+  "crates/core/tests/hardening.rs::embedded_key_info_is_never_trusted",
+  "crates/core/tests/hardening.rs::rsa_key_bounds_exponent_and_parameters_are_enforced",
+  "crates/laravel-rust-saml2/tests/adapter.rs::environment_flags_cannot_disable_fail_closed_validation",
 ]
 
 [[ability]]
@@ -88,8 +96,14 @@ id = "xsw-and-comment-splitting-defense"
 upstream = "OneLogin\\Saml2\\Response XML Signature Wrapping, duplicate ID, and comment-splitting checks"
 status = "diverged"
 core = true
-reason = "Security hardening: Rust rejects all DTD/entity declarations, non-XML-decl processing instructions, duplicate IDs anywhere in the document, XML comments inside `<NameID>` and `<AttributeValue>`, any `<Assertion>` outside the single direct child of `<Response>`, and extracts all claims solely from the verified `<Assertion>` subtree."
+reason = "Security hardening: Rust rejects all DTD/entity declarations, non-XML-decl processing instructions, duplicate IDs anywhere in the document, prefixes bound to an empty namespace, nesting deeper than 64 levels, XML comments inside `<NameID>`, `<AttributeValue>`, `<Issuer>` and `<Audience>`, any `<Assertion>` outside the single direct child of `<Response>`, and extracts all claims solely from the verified `<Assertion>` subtree."
 tests = [
+  "crates/core/tests/hardening.rs::deep_nesting_is_rejected_before_tree_building",
+  "crates/core/tests/hardening.rs::quadratic_namespace_inheritance_is_rejected",
+  "crates/core/tests/hardening.rs::dtd_entity_and_processing_instruction_variants_are_rejected",
+  "crates/core/tests/hardening.rs::duplicate_ids_across_id_attribute_spellings_are_rejected",
+  "crates/core/tests/hardening.rs::empty_prefix_bindings_are_rejected",
+  "crates/core/tests/hardening.rs::comment_splitting_in_issuer_and_audience_is_rejected",
   "crates/core/tests/xsw_corpus.rs::xsw_1_through_8_ecdsa_p256_corpus",
   "crates/core/tests/xsw_corpus.rs::xsw_1_through_8_php_rsa2048_corpus",
   "crates/core/tests/xsw_corpus.rs::rejects_comment_splitting_in_name_id_and_attribute_value",
@@ -105,7 +119,20 @@ tests = [
   "crates/core/tests/conformance.rs::conformance_response_group",
   "conformance/cases/response.json#resp-multivalued-attributes-and-friendly-names",
   "crates/core/tests/xsw_corpus.rs::rejects_claim_tampering_wrong_audience_recipient_destination_and_time_bounds",
+  "crates/core/tests/hardening.rs::repeated_attribute_names_are_rejected_by_default",
+  "crates/core/tests/hardening.rs::success_with_nested_error_status_is_rejected",
+  "crates/core/tests/hardening.rs::signed_response_requires_destination",
   "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",
+]
+
+[[ability]]
+id = "unsolicited-response-in-response-to"
+upstream = "OneLogin\\Saml2\\Response::isValid() InResponseTo handling when no request ID is expected"
+status = "diverged"
+core = false
+reason = "Security hardening: with unsolicited (IdP-initiated) responses enabled, PHP accepts an assertion whose `SubjectConfirmationData` carries an `InResponseTo` for some other login; Rust rejects it (and a Response-level `InResponseTo`) while `reject_unsolicited_responses_with_in_response_to` is on (the default)."
+tests = [
+  "crates/core/tests/hardening.rs::unsolicited_response_cannot_replay_a_solicited_assertion",
 ]
 
 [[ability]]
@@ -140,6 +167,7 @@ status = "covered"
 core = true
 tests = [
   "crates/core/tests/protocol_and_slo.rs::sp_metadata_generation_with_key_descriptor_and_signature",
+  "crates/core/tests/hardening.rs::sp_metadata_escapes_every_configured_value",
   "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",
 ]
 
@@ -155,6 +183,19 @@ tests = [
   "conformance/cases/metadata.json#meta-idp-signing-vs-encryption-certs",
   "conformance/cases/metadata.json#meta-federation-entity-selection-by-id",
   "conformance/cases/metadata.json#meta-preferred-post-binding-and-nameid",
+  "crates/core/tests/hardening.rs::idp_metadata_rejects_script_endpoints",
+]
+
+[[ability]]
+id = "endpoint-url-validation"
+upstream = "OneLogin\\Saml2\\Settings endpoint URLs and IdPMetadataParser Location values (accepted without scheme checks)"
+status = "diverged"
+core = false
+reason = "Security hardening: SP and IdP endpoint URLs, including metadata `Location`/`ResponseLocation`, must be absolute `scheme://host` URLs without userinfo, fragments or backslashes, and `https` unless the host is loopback or `allow_insecure_http_endpoints` (`SAML2_ALLOW_INSECURE_HTTP`) is set; PHP accepts any string, including `javascript:` URLs."
+tests = [
+  "crates/core/tests/hardening.rs::endpoint_urls_must_be_https_absolute",
+  "crates/core/tests/hardening.rs::idp_metadata_rejects_script_endpoints",
+  "crates/laravel-rust-saml2/tests/adapter.rs::environment_flags_cannot_disable_fail_closed_validation",
 ]
 
 [[ability]]
@@ -164,6 +205,7 @@ status = "covered"
 core = true
 tests = [
   "crates/core/tests/protocol_and_slo.rs::signed_authn_request_and_single_logout_roundtrip",
+  "crates/core/tests/hardening.rs::redirect_query_smuggling_is_rejected",
 ]
 
 [[ability]]
@@ -171,8 +213,9 @@ id = "relay-state-validation"
 upstream = "Saml2User::getIntendedUrl() (unvalidated RelayState redirect)"
 status = "diverged"
 core = false
-reason = "Security hardening: `validate_relay_state` and `Saml2User::intended_url` reject control characters, backslashes, protocol-relative URLs (`//`), non-HTTP(S) schemes (`javascript:`, `data:`), userinfo, and origins outside an explicit allowlist."
+reason = "Security hardening: `validate_relay_state` and `Saml2User::intended_url` reject control characters, surrounding whitespace, backslashes, protocol-relative URLs (`//`), non-HTTP(S) schemes (`javascript:`, `data:`), userinfo, and origins outside an explicit allowlist, and return the normalized URL."
 tests = [
+  "crates/core/tests/hardening.rs::relay_state_rejects_redirect_tricks_and_normalizes",
   "crates/core/tests/protocol_and_slo.rs::relay_state_validation_blocks_open_redirects_and_injection",
   "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",
 ]
@@ -186,4 +229,5 @@ reason = "Native Laravel for Rust 0.2 integration: registers `Saml2Config` (`#[d
 tests = [
   "crates/laravel-rust-saml2/tests/adapter.rs::saml2_config_loads_laravel_and_bookstack_env_vars_and_redacts_private_key",
   "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",
+  "crates/laravel-rust-saml2/tests/adapter.rs::private_key_material_never_reaches_debug_or_errors",
 ]

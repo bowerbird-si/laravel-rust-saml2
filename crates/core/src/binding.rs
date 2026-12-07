@@ -216,7 +216,8 @@ pub fn build_redirect_url(
 /// so lowercase percent-encoding emitted by IdPs such as ADFS verifies identically.
 ///
 /// - Rejects duplicate query parameters (`SAMLRequest`, `SAMLResponse`, `RelayState`, `SigAlg`,
-///   `Signature`).
+///   `Signature`), a query carrying both `SAMLRequest` and `SAMLResponse`, and binding parameter
+///   names that are percent-encoded (`SAML%52equest`) so a decoded view can't disagree.
 /// - When `require_signature` is `true`, rejects unsigned queries with [`Saml2Error::SignatureMissing`].
 /// - Whenever `Signature` (or `SigAlg`) is present, verifies it against `idp_certs` and
 ///   `allowed_algorithms` (even if `require_signature` is `false`).
@@ -237,11 +238,37 @@ pub fn parse_and_verify_redirect_query(
     let mut raw_sig_alg: Option<&str> = None;
     let mut raw_signature: Option<&str> = None;
 
+    // The other SAML message parameter: a query carrying both is ambiguous and rejected.
+    let other_message_param = if param_name == "SAMLRequest" {
+        "SAMLResponse"
+    } else {
+        "SAMLRequest"
+    };
+
     for pair in stripped.split('&').filter(|p| !p.is_empty()) {
         let (key, value) = match pair.split_once('=') {
             Some((k, v)) => (k, v),
             None => (pair, ""),
         };
+
+        // A framework's decoded view of the query (`SAML%52equest`, `Sig+Alg`…) must never see a
+        // binding parameter this raw parser skipped: reject non-canonically encoded binding keys.
+        let decoded_key = percent_decode_str(&key.replace('+', " "))
+            .decode_utf8_lossy()
+            .into_owned();
+        let is_binding_key = [
+            param_name,
+            other_message_param,
+            "RelayState",
+            "SigAlg",
+            "Signature",
+        ]
+        .contains(&decoded_key.as_str());
+        if is_binding_key && decoded_key != key {
+            return Err(Saml2Error::InvalidBinding(format!(
+                "percent-encoded query parameter name `{decoded_key}`"
+            )));
+        }
 
         if key == param_name {
             if raw_payload.replace(value).is_some() {
@@ -249,6 +276,10 @@ pub fn parse_and_verify_redirect_query(
                     "duplicate query parameter `{param_name}`"
                 )));
             }
+        } else if key == other_message_param {
+            return Err(Saml2Error::InvalidBinding(
+                "query carries both `SAMLRequest` and `SAMLResponse`".to_owned(),
+            ));
         } else if key == "RelayState" {
             if raw_relay_state.replace(value).is_some() {
                 return Err(Saml2Error::InvalidBinding(
@@ -357,11 +388,13 @@ pub fn parse_and_verify_redirect_query(
 /// execution (`javascript:`, `data:`), and open redirects.
 ///
 /// Rules:
-/// - Rejects control characters, backslashes (`\`), and values exceeding [`MAX_RELAY_STATE_BYTES`].
+/// - Rejects control characters, leading/trailing whitespace, backslashes (`\`), and values
+///   exceeding [`MAX_RELAY_STATE_BYTES`].
 /// - Relative paths starting with a single `/` (not `//`) are accepted.
 /// - Absolute URLs MUST use `https://` or `http://`, MUST NOT contain userinfo (`user@host`),
 ///   and their origin (`scheme://host[:port]`) MUST match one of `allowed_origins`.
-///   When `allowed_origins` is empty, only safe relative paths are accepted.
+///   When `allowed_origins` is empty, only safe relative paths are accepted. An accepted absolute
+///   URL is returned in its normalized serialization.
 ///
 /// ```
 /// use laravel_rust_saml2_core::validate_relay_state;
@@ -390,6 +423,11 @@ pub fn validate_relay_state(relay_state: &str, allowed_origins: &[&str]) -> Resu
     if relay_state.chars().any(char::is_control) {
         return Err(Saml2Error::InvalidRelayState(
             "RelayState must not contain control characters".to_owned(),
+        ));
+    }
+    if relay_state.trim() != relay_state {
+        return Err(Saml2Error::InvalidRelayState(
+            "RelayState must not have leading or trailing whitespace".to_owned(),
         ));
     }
     if relay_state.contains('\\') {
@@ -438,5 +476,69 @@ pub fn validate_relay_state(relay_state: &str, allowed_origins: &[&str]) -> Resu
         )));
     }
 
-    Ok(relay_state.to_owned())
+    // Return the parser's serialization, not the raw input: a browser then interprets exactly the
+    // URL that was checked (`https:app.example.com/x` becomes `https://app.example.com/x`).
+    Ok(parsed.into())
+}
+
+/// Validates a configured or metadata-supplied SAML endpoint URL (IdP SSO/SLO, SP ACS/SLS).
+///
+/// The URL must be absolute and written as `scheme://host…` (no `https:/host` or backslash forms
+/// that parsers repair differently), use `https` (or `http` when `allow_insecure_http` is `true`, or the
+/// host is a loopback address such as `localhost`), and carry no userinfo or fragment. This keeps
+/// `javascript:`/`data:` URLs out of redirect `Location` headers and form `action`s.
+///
+/// ```
+/// use laravel_rust_saml2_core::validate_endpoint_url;
+///
+/// assert!(validate_endpoint_url("https://idp.example.com/sso", "sso_url", false).is_ok());
+/// assert!(validate_endpoint_url("http://localhost:8000/acs", "acs_url", false).is_ok());
+/// assert!(validate_endpoint_url("http://idp.example.com/sso", "sso_url", false).is_err());
+/// assert!(validate_endpoint_url("javascript:alert(1)", "sso_url", true).is_err());
+/// ```
+pub fn validate_endpoint_url(url: &str, label: &str, allow_insecure_http: bool) -> Result<()> {
+    let invalid = |why: &str| Saml2Error::Configuration(format!("`{label}` {why}"));
+    if url.trim() != url || url.chars().any(char::is_control) {
+        return Err(invalid(
+            "must not contain whitespace padding or control characters",
+        ));
+    }
+    let parsed = Url::parse(url).map_err(|_| invalid("must be an absolute URL"))?;
+    // The WHATWG parser silently repairs `https:/host`, `https:host` and `https:\\host`; require
+    // the literal `scheme://` form so the stored string means the same thing everywhere.
+    let has_authority = url
+        .get(..parsed.scheme().len() + 3)
+        .is_some_and(|head| head.eq_ignore_ascii_case(&format!("{}://", parsed.scheme())));
+    if !has_authority || url.contains('\\') {
+        return Err(invalid("must start with `https://` and contain no backslashes"));
+    }
+    match parsed.scheme() {
+        "https" => {}
+        "http" if allow_insecure_http || is_loopback_host(&parsed) => {}
+        "http" => {
+            return Err(invalid(
+                "must use https (http is allowed only for loopback hosts)",
+            ));
+        }
+        _ => return Err(invalid("must use the https scheme")),
+    }
+    if parsed.host_str().is_none_or(str::is_empty) {
+        return Err(invalid("must have a host"));
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err(invalid("must not contain userinfo"));
+    }
+    if parsed.fragment().is_some() {
+        return Err(invalid("must not contain a fragment"));
+    }
+    Ok(())
+}
+
+fn is_loopback_host(url: &Url) -> bool {
+    match url.host() {
+        Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    }
 }

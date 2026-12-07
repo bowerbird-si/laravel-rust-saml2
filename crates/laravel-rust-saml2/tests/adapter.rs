@@ -128,3 +128,92 @@ fn service_provider_discovers_config_and_auth_and_service_verify_php_response() 
     assert_eq!(details.external_id, "frank@example.com");
     assert_eq!(details.groups, vec!["admins", "editors", "readers"]);
 }
+
+fn base_env(cert_pem: &str) -> Vec<(&'static str, String)> {
+    vec![
+        (
+            "SAML2_SP_ENTITYID",
+            "https://sp.example.com/saml2/metadata".to_owned(),
+        ),
+        ("SAML2_SP_ACS_URL", "https://sp.example.com/saml2/acs".to_owned()),
+        (
+            "SAML2_IDP_ENTITYID",
+            "https://idp.example.com/metadata".to_owned(),
+        ),
+        ("SAML2_IDP_SSO", "https://idp.example.com/sso".to_owned()),
+        ("SAML2_IDP_x509", cert_pem.to_owned()),
+    ]
+}
+
+fn config_with(cert_pem: &str, extra: &[(&'static str, &str)]) -> Saml2Config {
+    let mut vars = base_env(cert_pem);
+    vars.extend(extra.iter().map(|(k, v)| (*k, (*v).to_owned())));
+    Saml2Config::from_env(&Env::from_iter(vars.iter().map(|(k, v)| (*k, v.as_str()))))
+}
+
+#[test]
+fn environment_flags_cannot_disable_fail_closed_validation() {
+    let fixture: Value = serde_json::from_str(RESPONSE_FIXTURE).expect("response fixture");
+    let cert_pem = fixture["cases"][0]["expected"]["idp_cert_pem"]
+        .as_str()
+        .expect("cert pem");
+
+    config_with(cert_pem, &[])
+        .to_client_config()
+        .expect("baseline config");
+
+    // Both signature requirements off.
+    let both_off = config_with(
+        cert_pem,
+        &[
+            ("SAML2_WANT_ASSERTIONS_SIGNED", "false"),
+            ("SAML2_WANT_MESSAGES_SIGNED", "false"),
+        ],
+    );
+    assert!(both_off.to_client_config().is_err());
+
+    // Clock skew above the 600 s ceiling.
+    assert!(
+        config_with(cert_pem, &[("SAML2_CLOCK_SKEW_SECONDS", "601")])
+            .to_client_config()
+            .is_err()
+    );
+
+    // Plain-http and script endpoints; http only with the explicit opt-in.
+    assert!(
+        config_with(cert_pem, &[("SAML2_IDP_SSO", "javascript:alert(1)")])
+            .to_client_config()
+            .is_err()
+    );
+    let http = [("SAML2_SP_ACS_URL", "http://sp.example.com/saml2/acs")];
+    assert!(config_with(cert_pem, &http).to_client_config().is_err());
+    let opted_in = [http[0], ("SAML2_ALLOW_INSECURE_HTTP", "true")];
+    assert!(config_with(cert_pem, &opted_in).to_client_config().is_ok());
+
+    // No IdP certificate at all.
+    let mut no_cert = config_with(cert_pem, &[]);
+    no_cert.idp_x509_certs.clear();
+    assert!(no_cert.to_client_config().is_err());
+}
+
+#[test]
+fn private_key_material_never_reaches_debug_or_errors() {
+    let fixture: Value = serde_json::from_str(RESPONSE_FIXTURE).expect("response fixture");
+    let cert_pem = fixture["cases"][0]["expected"]["idp_cert_pem"]
+        .as_str()
+        .expect("cert pem");
+    let secret = "-----BEGIN PRIVATE KEY-----\nU1VQRVJTRUNSRVRLRVlNQVRFUklBTA==\n-----END PRIVATE KEY-----";
+
+    let cfg = config_with(cert_pem, &[("SAML2_SP_CERT_PRIVATEKEY", secret)]);
+    assert_eq!(cfg.sp_private_key.as_str(), secret);
+    let debug = format!("{cfg:?}");
+    assert!(debug.contains("[REDACTED]"));
+    assert!(!debug.contains("U1VQRVJTRUNSRVRLRVlNQVRFUklBTA"));
+
+    let err = cfg.to_client_config().expect_err("not a usable key");
+    let shown = format!("{err} {err:?}");
+    assert!(!shown.contains("U1VQRVJTRUNSRVRLRVlNQVRFUklBTA"), "{shown}");
+
+    let provider = Saml2ServiceProvider::new();
+    assert!(!format!("{provider:?}").contains("PRIVATE KEY"));
+}

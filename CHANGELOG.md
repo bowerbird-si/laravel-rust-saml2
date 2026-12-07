@@ -30,3 +30,26 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
   `Saml2User`, and `Saml2Service`.
 - Differential PHP 8.4 conformance suite (34 fixtures generated with `onelogin/php-saml 4.6.0`)
   and XSW 1–8 attack corpus.
+- `validate_endpoint_url`, `SecurityConfig::allow_insecure_http_endpoints` (`SAML2_ALLOW_INSECURE_HTTP`),
+  `SecurityConfig::allow_repeat_attribute_name`, `SigningKey::supports`, and the
+  `XmlLimitExceeded` and `DuplicateAttributeName` errors.
+- Threat model (`design/threat-model.md`), three `cargo fuzz` targets with seed corpora, and a
+  libxml2 differential corpus for Exclusive C14N.
+
+### Security
+
+- XML nesting is capped at 64 levels and namespace inheritance is budgeted before the tree is
+  built; Exclusive C14N output, depth and `PrefixList` length are bounded and canonicalization is
+  linear in the number of elements.
+- `<ds:Signature>` must match the schema exactly: no `<ds:Object>` or foreign children, one
+  `SignedInfo`/`Reference`/method each, and transforms exactly `enveloped-signature` then
+  Exclusive C14N.
+- RSA keys are checked by significant bits (2048–8192), exponent and `rsaEncryption` parameters.
+- HTTP-Redirect queries with percent-encoded binding parameter names or both `SAMLRequest` and
+  `SAMLResponse` are rejected.
+- Unsolicited responses whose assertion carries an `InResponseTo`, `Success` statuses with a
+  non-Success second-level code, and repeated attribute names (as in `php-saml`) are rejected.
+- Endpoint URLs from configuration and IdP metadata must be absolute `https://` URLs;
+  `RelayState` is returned normalized and may not carry surrounding whitespace.
+- Prefixes bound to an empty namespace and XML-illegal characters in configured values are
+  rejected; error messages escape and truncate untrusted values.

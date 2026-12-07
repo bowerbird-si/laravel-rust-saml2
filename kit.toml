@@ -19,7 +19,7 @@ trust_line = false
 used_in_bowerbird = false
 
 [readme]
-listed = false
+listed = true
 scorecard_badge = false
 
 [ci]

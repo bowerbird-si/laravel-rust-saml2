@@ -1,7 +1,6 @@
 # Security
 
-`laravel-rust-saml2` parses untrusted XML and enforces authentication boundaries. The defaults
-fail closed across XML parsing, canonicalization, signature verification, and claim validation.
+Review XML parser hardening, XSW 1–8 defenses, XML-DSig algorithm pinning, sanitized logging, and caller obligations in `laravel-rust-saml2`.
 
 ## XML parser hardening
 
@@ -119,3 +118,12 @@ fail closed across XML parsing, canonicalization, signature verification, and cl
 6. **Metadata trust:** fetch IdP metadata over HTTPS from the IdP you intend to trust; the library
    does not verify metadata signatures.
 7. **Private key hygiene:** never log raw PEM values or commit production private keys.
+
+## Reporting vulnerabilities
+
+See [SECURITY.md](../SECURITY.md) for private disclosure instructions and [design/threat-model.md](../design/threat-model.md) for the full threat analysis.
+
+## Next steps
+
+- Copy atomic replay-cache, rollover, SLO, and signing recipes from the [Cookbook](cookbook.md).
+- Diagnose `Saml2Error` variants and IdP setup issues in [Troubleshooting](troubleshooting.md).

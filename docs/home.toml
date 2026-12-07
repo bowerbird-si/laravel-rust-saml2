@@ -1,0 +1,118 @@
+# The package's home page on oss.bowerbird.si (the docs site reads it at a pinned commit). The docs overview is
+# docs/index.md. Keep the claims in step with the README; every example here is checked against it.
+
+tagline = "Pure-Rust SAML 2.0 Service Provider, Exclusive C14N, XML-DSig verification, and Laravel integration."
+lead = "Rust port of scaler-tech/laravel-saml2 v2.7.2 and onelogin/php-saml v4.6.0 verified against 34 PHP 8.4 fixtures, an XSW 1-8 attack corpus, and a 319-document libxml2 C14N differential suite. Clean-room pure Rust with zero OpenSSL, libxml2, or xmlsec1 C dependencies."
+install = "cargo add laravel-rust-saml2"
+
+[[feature]]
+title = "Clean-room XML-DSig and Exclusive C14N"
+text = "Implements XML parsing, Exclusive Canonicalization (`xml-exc-c14n#`), and pinned `RSA-SHA256/384/512` and `ECDSA-P256/P384` XML-DSig in pure Rust with `#![forbid(unsafe_code)]` and no C libraries."
+
+[[feature]]
+title = "XSW 1-8 and XML hardening"
+text = "Rejects DTDs/entities, processing instructions, duplicate `ID`s, comment splitting, > 64 nesting depth, SHA-1, inclusive C14N, and any `<Assertion>` outside the single direct child of `<Response>`."
+
+[[feature]]
+title = "Replay-ready ACS and safe RelayState"
+text = "Verifies `Issuer`, `Audience`, `Recipient`, `Conditions`, and `InResponseTo`, returns `SamlAssertion::replay_cache_until` for atomic replay caches, and blocks open redirects in `validate_relay_state`."
+
+[[feature]]
+title = "Metadata import, rollover, and SLO"
+text = "Imports IdP metadata XML with `parse_idp_metadata`, supports multi-certificate IdP rollover (`SAML2_IDP_CERTS`), generates SP metadata XML, and handles SP- and IdP-initiated Single Logout."
+
+[[feature]]
+title = "Laravel for Rust 0.2 adapter"
+text = "Register `Saml2ServiceProvider` to load `Saml2Config` from `SAML2_*` variables, validate security policy on boot, and resolve singleton `Saml2Client`, `Saml2Auth`, and `Saml2Service`."
+
+[[feature]]
+title = "Sanitized errors and zeroized keys"
+text = "Stores SP private keys in `Zeroizing<String>`, prints metadata-only `Debug` for users and assertions, and escapes control characters and URL userinfo in `Saml2Error`."
+
+[[example]]
+title = "Build SP metadata and start login"
+text = "Configure SP and IdP settings, generate Service Provider metadata XML, validate `RelayState`, and build an HTTP-Redirect `AuthnRequest`."
+lang = "rust"
+code = """
+use laravel_rust_saml2::{
+    AuthnRequestOptions, IdpConfig, Saml2Auth, Saml2ClientConfig, SpConfig, X509Certificate,
+    validate_relay_state,
+};
+
+let sp = SpConfig::new(
+    "https://sp.example.com/saml2/metadata",
+    "https://sp.example.com/saml2/acs",
+);
+let idp_cert = X509Certificate::from_pem_or_base64(idp_cert_pem)?;
+let idp = IdpConfig::new(
+    "https://idp.example.com/metadata",
+    "https://idp.example.com/sso",
+    vec![idp_cert],
+);
+
+let auth = Saml2Auth::from_config(Saml2ClientConfig::new(sp, idp))?;
+let metadata_xml = auth.metadata()?;
+
+let mut opts = AuthnRequestOptions::new();
+opts.relay_state = Some(validate_relay_state("/dashboard", &["https://sp.example.com"])?);
+let login = auth.login(&opts)?;
+// Store `login.id` in the browser session, then redirect to `login.redirect_url`.
+assert!(metadata_xml.contains("SPSSODescriptor"));
+"""
+
+[[example]]
+title = "Verify ACS response and guard replay"
+text = "Consume the stored request ID, verify XML-DSig and claims, insert `assertion_id` until `replay_cache_until`, and validate `RelayState`."
+lang = "rust"
+code = """
+use laravel_rust_saml2::{Saml2Auth, Saml2Error, Saml2Service, Saml2User};
+
+fn handle_acs(
+    auth: &Saml2Auth,
+    service: &Saml2Service,
+    saml_response_b64: &str,
+    relay_state: Option<&str>,
+    stored_request_id: &str,
+    insert_replay_id: impl FnOnce(&str, i64) -> bool,
+) -> Result<(String, Option<String>), Saml2Error> {
+    let user = auth.acs(saml_response_b64, Some(stored_request_id))?;
+    let assertion = user.assertion();
+
+    // Atomic insert-if-absent kept until `assertion.replay_cache_until`.
+    if !insert_replay_id(&assertion.assertion_id, assertion.replay_cache_until) {
+        return Err(Saml2Error::InvalidInResponseTo {
+            expected: "unique assertion".to_owned(),
+            actual: Some(assertion.assertion_id.clone()),
+        });
+    }
+
+    let details = service.extract_user_details(assertion);
+    let redirect = Saml2User::intended_url(relay_state, &["https://sp.example.com"])?;
+    Ok((details.external_id, redirect))
+}
+"""
+
+[[example]]
+title = "Import IdP metadata XML"
+text = "Parse an Identity Provider's federation metadata XML into `IdpConfig` with automatic HTTPS and key-use validation."
+lang = "rust"
+code = """
+use laravel_rust_saml2::{IdpConfig, parse_idp_metadata};
+
+let metadata = parse_idp_metadata(idp_metadata_xml)?;
+let idp = IdpConfig::from_metadata(&metadata)?;
+assert!(!idp.certificates.is_empty());
+"""
+
+[[example]]
+title = "Register Saml2ServiceProvider in Laravel"
+text = "Register `Saml2ServiceProvider` once to discover `SAML2_*` variables, validate fail-closed security settings at boot, and inject `Saml2Auth`."
+lang = "rust"
+code = """
+use laravel::foundation::Application;
+use laravel_rust_saml2::Saml2ServiceProvider;
+
+let _builder = Application::configure().with_providers(|providers| {
+    providers.add(Saml2ServiceProvider::new());
+});
+"""

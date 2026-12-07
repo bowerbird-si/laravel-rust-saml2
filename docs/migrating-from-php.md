@@ -1,7 +1,6 @@
 # Migrating from PHP
 
-This guide maps `scaler-tech/laravel-saml2` (`2.7.2`), `onelogin/php-saml` (`4.6.0`), and
-BookStack's `Saml2Service` calls to `laravel-rust-saml2`.
+Map `scaler-tech/laravel-saml2` v2.7.2, `onelogin/php-saml` v4.6.0, and BookStack's `Saml2Service` calls to `laravel-rust-saml2`.
 
 ## API mapping
 
@@ -55,3 +54,9 @@ BookStack's `Saml2Service` calls to `laravel-rust-saml2`.
 11. **Application-owned routes and tenants:** `laravel-rust-saml2` does not install Eloquent tenant
    migrations or built-in routes. Construct per-tenant `Saml2Client` instances from your own store
    or use `Saml2ServiceProvider::with_config()`.
+
+## Next steps
+
+- Copy ACS replay cache, attribute extraction, certificate rollover, and SLO patterns from the [Cookbook](cookbook.md).
+- Review XML hardening, XSW 1–8 defenses, and caller obligations in [Security](security.md).
+- Diagnose `Saml2Error` variants and IdP compatibility issues in [Troubleshooting](troubleshooting.md).

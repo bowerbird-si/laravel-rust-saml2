@@ -19,4 +19,8 @@ scripts/kit parity regenerate
 scripts/kit parity check     # fails if the committed fixtures differ from what PHP generates
 ```
 
+Regeneration is byte-for-byte reproducible: `php/generate.php` signs with a fixed, published
+test-only RSA key and certificate, uses a fixed clock (`FIXED_NOW`), and derives request IDs from
+the case ids, so `scripts/kit parity check` sees no diff unless PHP's behaviour changed.
+
 Never edit a fixture by hand. The php-parity skill describes cases, diffs and differences from PHP.

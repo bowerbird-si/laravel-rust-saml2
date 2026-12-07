@@ -27,7 +27,9 @@ use crate::c14n::{C14nMode, canonicalize_node, parse_prefix_list};
 use crate::constants::{MAX_PREFIX_LIST_ENTRIES, NS_DS, NS_EXC_C14N, TRANSFORM_ENVELOPED_SIGNATURE};
 use crate::crypto::{DigestAlgorithm, SignatureAlgorithm, SigningKey, X509Certificate};
 use crate::error::{Result, Saml2Error};
-use crate::xml::{direct_children, escape_xml_attr, parse_strict_xml_default, strict_element_text};
+use crate::xml::{
+    direct_children, element_qname, escape_xml_attr, parse_strict_xml_default, strict_element_text,
+};
 
 /// Metadata returned after a valid enveloped XML-DSig signature is cryptographically verified.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -184,8 +186,13 @@ pub fn verify_enveloped_signature(
     if c14n_transform_alg == TRANSFORM_ENVELOPED_SIGNATURE {
         return Err(structure("duplicate enveloped-signature transform"));
     }
-    let effective_ref_c14n = C14nMode::from_uri(c14n_transform_alg)
+    // XML-DSig §4.4.3.3: dereferencing a bare same-document `#ID` reference yields the element's
+    // node-set *with comments removed*, before any transform runs. A `...#WithComments` transform
+    // therefore has no comments left to keep, and the reference is always digested without them.
+    // `<ds:SignedInfo>` itself is canonicalized with its own declared CanonicalizationMethod.
+    C14nMode::from_uri(c14n_transform_alg)
         .map_err(|_| Saml2Error::UnsupportedTransform(c14n_transform_alg.to_owned()))?;
+    let effective_ref_c14n = C14nMode::Exclusive;
     let ref_prefix_list = extract_inclusive_prefix_list(c14n_transform_node)?;
 
     // DigestMethod & DigestValue.
@@ -244,7 +251,9 @@ pub fn verify_enveloped_signature(
 ///
 /// The root element MUST have a non-empty `ID` attribute. The `<ds:Signature>` element is inserted
 /// immediately after the first direct `<saml:Issuer>` closing tag if present (matching SAML 2.0
-/// schema ordering), or immediately after the root element's opening tag otherwise.
+/// schema ordering), or immediately after the root element's opening tag otherwise (found with a
+/// quote-aware scan, so `>` inside an attribute value is skipped; a self-closing `<Root .../>` is
+/// expanded to `<Root ...><ds:Signature>…</ds:Signature></Root>`).
 pub fn sign_enveloped_xml(
     xml: &str,
     signing_key: &SigningKey,
@@ -315,26 +324,68 @@ pub fn sign_enveloped_xml(
         "<ds:Signature xmlns:ds=\"{NS_DS}\">{inner_signed_info}<ds:SignatureValue>{signature_b64}</ds:SignatureValue>{key_info_xml}</ds:Signature>"
     );
 
-    // Find insertion point: after direct `<saml:Issuer>...</saml:Issuer>` if present, else right
-    // after the root element's start tag `>`.
-    let insert_offset = if let Some(issuer) = root
+    let mut signed_xml = String::with_capacity(xml.len() + signature_block.len() + 64);
+
+    // Insertion point: after a direct `<saml:Issuer>...</saml:Issuer>` if present, else right after
+    // the root element's start tag.
+    if let Some(issuer) = root
         .children()
         .find(|n| n.is_element() && n.tag_name().name() == "Issuer")
     {
-        issuer.range().end
-    } else {
-        let root_slice = &xml[root.range()];
-        let gt_rel = root_slice
-            .find('>')
-            .ok_or_else(|| Saml2Error::SigningFailed("malformed root element opening tag".to_owned()))?;
-        root.range().start + gt_rel + 1
-    };
+        let offset = issuer.range().end;
+        signed_xml.push_str(&xml[..offset]);
+        signed_xml.push_str(&signature_block);
+        signed_xml.push_str(&xml[offset..]);
+        return Ok(signed_xml);
+    }
 
-    let mut signed_xml = String::with_capacity(xml.len() + signature_block.len());
-    signed_xml.push_str(&xml[..insert_offset]);
-    signed_xml.push_str(&signature_block);
-    signed_xml.push_str(&xml[insert_offset..]);
+    let start = root.range().start;
+    let (tag_end, self_closing) = scan_start_tag_end(&xml[start..root.range().end])
+        .ok_or_else(|| Saml2Error::SigningFailed("malformed root element opening tag".to_owned()))?;
+    let tag_end = start + tag_end;
+    if self_closing {
+        // `<Root a="1"/>` becomes `<Root a="1"><ds:Signature>…</ds:Signature></Root>`, which
+        // canonicalizes identically to the signed (empty) element.
+        let slash = xml[..tag_end - 1].trim_end().len() - 1;
+        signed_xml.push_str(&xml[..slash]);
+        signed_xml.push('>');
+        signed_xml.push_str(&signature_block);
+        signed_xml.push_str("</");
+        signed_xml.push_str(element_qname(root));
+        signed_xml.push('>');
+    } else {
+        signed_xml.push_str(&xml[..tag_end]);
+        signed_xml.push_str(&signature_block);
+    }
+    signed_xml.push_str(&xml[tag_end..]);
     Ok(signed_xml)
+}
+
+/// Scans an element start tag (`tag` begins with `<`) and returns the byte offset just past its
+/// closing `>` and whether it is self-closing (`/>`). Quoted attribute values are skipped, so a
+/// `>` or `/` inside `a="x>y"` is not mistaken for the end of the tag.
+fn scan_start_tag_end(tag: &str) -> Option<(usize, bool)> {
+    let bytes = tag.as_bytes();
+    if bytes.first() != Some(&b'<') {
+        return None;
+    }
+    let mut quote: Option<u8> = None;
+    let mut last_significant = b'<';
+    for (i, &b) in bytes.iter().enumerate().skip(1) {
+        match quote {
+            Some(q) if b == q => quote = None,
+            Some(_) => {}
+            None => match b {
+                b'"' | b'\'' => quote = Some(b),
+                b'>' => return Some((i + 1, last_significant == b'/')),
+                _ => {}
+            },
+        }
+        if quote.is_none() && !b.is_ascii_whitespace() && b != b'"' && b != b'\'' {
+            last_significant = b;
+        }
+    }
+    None
 }
 
 /// Reads the optional single `<ec:InclusiveNamespaces PrefixList="...">` parameter of a C14N

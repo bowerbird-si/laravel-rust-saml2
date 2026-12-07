@@ -7,7 +7,9 @@ use crate::config::Saml2Config;
 /// Mapped application user details extracted from a verified [`SamlAssertion`].
 ///
 /// Mirrors `BookStack\Access\Saml2Service::getUserDetails()` and `getUserGroups()`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` is redacted: identifiers, the name, the email address and group names are never printed.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Saml2UserDetails {
     /// External identifier linking the IdP subject to the application user.
     pub external_id: String,
@@ -19,6 +21,15 @@ pub struct Saml2UserDetails {
     pub saml_id: String,
     /// Group memberships extracted from `group_attribute` when `user_to_groups` is enabled.
     pub groups: Vec<String>,
+}
+
+impl std::fmt::Debug for Saml2UserDetails {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Saml2UserDetails")
+            .field("has_email", &self.email.is_some())
+            .field("group_count", &self.groups.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// Service that maps verified SAML 2.0 assertions into application user attributes and groups

@@ -12,9 +12,20 @@ use laravel_rust_saml2_core::{
 /// Authenticated SAML 2.0 user extracted from a verified [`SamlAssertion`].
 ///
 /// PHP equivalent: `Slides\Saml2\Saml2User` in `scaler-tech/laravel-saml2`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` is redacted like [`SamlAssertion`]'s: the `NameID`, attribute values and `SessionIndex`
+/// are never printed.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Saml2User {
     assertion: SamlAssertion,
+}
+
+impl std::fmt::Debug for Saml2User {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Saml2User")
+            .field("assertion", &self.assertion)
+            .finish()
+    }
 }
 
 impl Saml2User {

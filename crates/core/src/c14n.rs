@@ -51,6 +51,10 @@ impl C14nMode {
 /// - `excluded_nodes` lists element [`NodeId`]s whose subtrees are omitted (used by the XML-DSig
 ///   `enveloped-signature` transform to exclude exactly the `<ds:Signature>` being verified).
 ///
+/// Canonical XML 1.0 §2.1: a document with a relative namespace URI (one without a `scheme:`)
+/// fails canonicalization. The empty URI is accepted only for the default-namespace undeclaration
+/// `xmlns=""`.
+///
 /// Bounded: nesting deeper than [`MAX_XML_DEPTH`], a PrefixList longer than
 /// [`MAX_PREFIX_LIST_ENTRIES`], or canonical output larger than the greater of
 /// [`MIN_C14N_OUTPUT_BUDGET`] and four times the source document is rejected.
@@ -84,6 +88,12 @@ pub fn canonicalize_node(
         excluded_nodes,
         budget,
     };
+    // Everything in scope at the target (ancestor declarations included); each descendant's own
+    // declarations are checked as it is rendered.
+    for ns in node.namespaces() {
+        check_namespace_uri(ns.name(), ns.uri())?;
+    }
+
     let mut out = String::new();
     render_element(node, &ctx, None, 1, &mut out)?;
     Ok(out.into_bytes())
@@ -176,6 +186,8 @@ fn render_element<'a>(
             "canonicalization nesting exceeds {MAX_XML_DEPTH} levels"
         )));
     }
+
+    check_declared_namespace_uris(node)?;
 
     let doc = node.document();
     let qname = element_qname(node);
@@ -306,6 +318,97 @@ fn render_element<'a>(
     out.push_str(qname);
     out.push('>');
     check_budget(out, ctx.budget)
+}
+
+/// Rejects a relative namespace URI (Canonical XML 1.0 §2.1). The empty URI is accepted only for
+/// the default namespace (`xmlns=""`).
+fn check_namespace_uri(prefix: Option<&str>, uri: &str) -> Result<()> {
+    let valid = if uri.is_empty() {
+        prefix.is_none()
+    } else {
+        is_absolute_uri(uri)
+    };
+    if valid {
+        return Ok(());
+    }
+    Err(Saml2Error::Canonicalization(format!(
+        "relative namespace URI `{uri}` for prefix `{}` (Canonical XML 1.0 §2.1)",
+        prefix.unwrap_or("#default")
+    )))
+}
+
+/// Checks the namespace declarations written on `node`'s own start tag.
+///
+/// `roxmltree` does not expose which bindings an element declares itself, so the start tag is
+/// scanned for `xmlns` / `xmlns:p` attribute names (linear in the tag) and each declared URI is
+/// read back, entity-decoded, through the resolved in-scope binding.
+fn check_declared_namespace_uris(node: Node<'_, '_>) -> Result<()> {
+    let text = node.document().input_text();
+    let Some(tag) = text.get(node.range()) else {
+        return Ok(());
+    };
+    for name in start_tag_attribute_names(tag) {
+        let prefix = match name.strip_prefix("xmlns") {
+            Some("") => None,
+            Some(rest) => match rest.strip_prefix(':') {
+                Some(p) => Some(p),
+                None => continue,
+            },
+            None => continue,
+        };
+        if prefix == Some("xml") {
+            continue;
+        }
+        let uri = node.lookup_namespace_uri(prefix).unwrap_or("");
+        check_namespace_uri(prefix, uri)?;
+    }
+    Ok(())
+}
+
+/// Attribute names of the start tag at the beginning of `tag` (which starts with `<`), skipping
+/// quoted values.
+fn start_tag_attribute_names(tag: &str) -> Vec<&str> {
+    let bytes = tag.as_bytes();
+    let mut names = Vec::new();
+    // Skip `<` and the element name.
+    let mut i = 1;
+    while i < bytes.len() && !bytes[i].is_ascii_whitespace() && !matches!(bytes[i], b'>' | b'/') {
+        i += 1;
+    }
+    loop {
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= bytes.len() || matches!(bytes[i], b'>' | b'/') {
+            return names;
+        }
+        let start = i;
+        while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'=' {
+            i += 1;
+        }
+        names.push(&tag[start..i]);
+        while i < bytes.len() && bytes[i] != b'"' && bytes[i] != b'\'' {
+            i += 1;
+        }
+        let Some(&quote) = bytes.get(i) else {
+            return names;
+        };
+        i += 1;
+        while i < bytes.len() && bytes[i] != quote {
+            i += 1;
+        }
+        i += 1;
+    }
+}
+
+/// `true` when `uri` starts with an RFC 3986 scheme: `ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) ":"`.
+fn is_absolute_uri(uri: &str) -> bool {
+    let Some((scheme, _)) = uri.split_once(':') else {
+        return false;
+    };
+    let mut chars = scheme.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
 }
 
 /// Exclusive C14N can amplify input (an unused ancestor declaration with a long URI is re-rendered

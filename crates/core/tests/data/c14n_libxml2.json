@@ -1,7 +1,10 @@
 {
     "generator": "c14n_libxml2.php",
-    "php": "8.5.12",
+    "php": "8.4.27",
     "libxml": "2.9.14",
+    "generated": 500,
+    "random_retained": 319,
+    "fixed": 16,
     "cases": [
         {
             "xml": "<a:e0 xmlns:a=\"urn:c\"><a:e0 xmlns=\"urn:d0\" a:at3=\"\" ID=\"id671829\"></a:e0><!----></a:e0>",
@@ -2547,6 +2550,118 @@
                 "#default"
             ],
             "expected": "<e2 xmlns=\"urn:d0\" xmlns:c=\"urn:x?y=1\" ID=\"id439327\"><!--\t'\t-->&amp;</e2>"
+        },
+        {
+            "xml": "<a:r xmlns:a=\"relative/path\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<a:r xmlns:a=\"relative/path\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns=\"relative\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns=\"relative\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns:a=\"urn:ok\"><c xmlns:q=\"../up\"/></r>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns:a=\"urn:ok\"><c xmlns:q=\"../up\"/></r>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns:a=\"1bad:scheme\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns:a=\"1bad:scheme\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns:a=\"#frag\"/>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns:a=\"#frag\"/>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns:a=\"rel\"><c ID=\"_c\"/></r>",
+            "idx": 1,
+            "wc": false,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns:a=\"rel\"><c ID=\"_c\"/></r>",
+            "idx": 1,
+            "wc": true,
+            "pl": [],
+            "expected": null
+        },
+        {
+            "xml": "<r xmlns=\"https://example.com/ns\"><c xmlns=\"\"/></r>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<r xmlns=\"https://example.com/ns\"><c xmlns=\"\"></c></r>"
+        },
+        {
+            "xml": "<r xmlns=\"https://example.com/ns\"><c xmlns=\"\"/></r>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<r xmlns=\"https://example.com/ns\"><c xmlns=\"\"></c></r>"
+        },
+        {
+            "xml": "<a:r xmlns:a=\"x+y-z.w:opaque\"><a:c/></a:r>",
+            "idx": 0,
+            "wc": false,
+            "pl": [],
+            "expected": "<a:r xmlns:a=\"x+y-z.w:opaque\"><a:c></a:c></a:r>"
+        },
+        {
+            "xml": "<a:r xmlns:a=\"x+y-z.w:opaque\"><a:c/></a:r>",
+            "idx": 0,
+            "wc": true,
+            "pl": [],
+            "expected": "<a:r xmlns:a=\"x+y-z.w:opaque\"><a:c></a:c></a:r>"
         }
     ]
 }

@@ -32,8 +32,9 @@ pub mod xml;
 pub mod xmldsig;
 
 pub use binding::{
-    HttpPostBinding, MAX_RELAY_STATE_BYTES, RedirectBindingParams, build_redirect_url, current_unix_secs,
-    decode_redirect_payload, encode_redirect_payload, format_saml_timestamp, generate_saml_id,
+    HttpPostBinding, MAX_REDIRECT_SIG_ALG_BYTES, MAX_REDIRECT_SIGNATURE_BYTES, MAX_RELAY_STATE_BYTES,
+    RedirectBindingParams, build_redirect_url, current_unix_secs, decode_redirect_payload,
+    encode_redirect_payload, format_saml_timestamp, generate_saml_id, max_redirect_query_bytes,
     parse_and_verify_redirect_query, parse_saml_timestamp, rfc3986_encode, validate_endpoint_url,
     validate_relay_state,
 };

@@ -410,7 +410,9 @@ impl Saml2ClientConfig {
 }
 
 /// Options for generating a SAML 2.0 `<samlp:AuthnRequest>`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+///
+/// `Debug` is redacted: the `RelayState` and the requested `NameID` are never printed.
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct AuthnRequestOptions {
     /// Optional `RelayState` value sent alongside the request.
     pub relay_state: Option<String>,
@@ -426,6 +428,20 @@ pub struct AuthnRequestOptions {
     pub request_id: Option<String>,
     /// Optional explicit `IssueInstant` Unix timestamp (if `None`, uses current wall-clock time).
     pub issue_instant_unix: Option<i64>,
+}
+
+impl std::fmt::Debug for AuthnRequestOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AuthnRequestOptions")
+            .field("has_relay_state", &self.relay_state.is_some())
+            .field("force_authn", &self.force_authn)
+            .field("is_passive", &self.is_passive)
+            .field("set_name_id_policy", &self.set_name_id_policy)
+            .field("has_name_id_value_req", &self.name_id_value_req.is_some())
+            .field("request_id", &self.request_id)
+            .field("issue_instant_unix", &self.issue_instant_unix)
+            .finish()
+    }
 }
 
 impl AuthnRequestOptions {
@@ -445,7 +461,10 @@ impl AuthnRequestOptions {
 }
 
 /// Output of building an `AuthnRequest`: ID, raw XML, HTTP-Redirect URL, and HTTP-POST payload.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` is redacted: it prints the ID and sizes, never the XML or the URL (which carries the
+/// `RelayState`).
+#[derive(Clone, PartialEq, Eq)]
 pub struct AuthnRequestResult {
     /// Generated `ID` attribute — store in session and pass to `process_response` as `expected_in_response_to`.
     pub id: String,
@@ -459,11 +478,18 @@ pub struct AuthnRequestResult {
 
 /// Cryptographically verified SAML 2.0 Assertion claims extracted exclusively from the verified
 /// `<saml:Assertion>` subtree.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` is redacted: it prints IDs, timestamps, flags and attribute *names* only, never the
+/// `NameID`, attribute values or `SessionIndex`.
+///
+/// Replay protection: record [`Self::assertion_id`] in a shared store with an atomic
+/// insert-if-absent and keep it at least until [`Self::replay_cache_until`]; reject the login when
+/// the ID is already present.
+#[derive(Clone, PartialEq, Eq)]
 pub struct SamlAssertion {
     /// Outer `<samlp:Response>` `ID`.
     pub response_id: String,
-    /// Verified `<saml:Assertion>` `ID` (record in a replay cache until `not_on_or_after`).
+    /// Verified `<saml:Assertion>` `ID` (record in a replay cache until [`Self::replay_cache_until`]).
     pub assertion_id: String,
     /// `InResponseTo` from `<samlp:Response>` or `<saml:SubjectConfirmationData>`.
     pub in_response_to: Option<String>,
@@ -484,10 +510,35 @@ pub struct SamlAssertion {
     pub friendly_attributes: BTreeMap<String, Vec<String>>,
     /// Effective `NotOnOrAfter` Unix timestamp seconds (minimum of SubjectConfirmation and Conditions).
     pub not_on_or_after: i64,
+    /// Unix timestamp (seconds) until which this assertion would still be accepted:
+    /// `not_on_or_after + clock_skew`. The verifier accepts the assertion only while
+    /// `now < replay_cache_until`, so a replay cache must keep [`Self::assertion_id`] at least until
+    /// this instant (not merely until `not_on_or_after`).
+    pub replay_cache_until: i64,
     /// Whether the outer `<samlp:Response>` carried a verified signature.
     pub response_signed: bool,
     /// Whether the `<saml:Assertion>` carried a verified signature.
     pub assertion_signed: bool,
+}
+
+impl std::fmt::Debug for SamlAssertion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SamlAssertion")
+            .field("response_id", &self.response_id)
+            .field("assertion_id", &self.assertion_id)
+            .field("in_response_to", &self.in_response_to)
+            .field("issuer", &self.issuer)
+            .field("name_id", &"<redacted>")
+            .field("name_id_format", &self.name_id_format)
+            .field("has_session_index", &self.session_index.is_some())
+            .field("session_not_on_or_after", &self.session_not_on_or_after)
+            .field("attribute_names", &self.attributes.keys().collect::<Vec<_>>())
+            .field("not_on_or_after", &self.not_on_or_after)
+            .field("replay_cache_until", &self.replay_cache_until)
+            .field("response_signed", &self.response_signed)
+            .field("assertion_signed", &self.assertion_signed)
+            .finish_non_exhaustive()
+    }
 }
 
 impl SamlAssertion {
@@ -508,7 +559,10 @@ impl SamlAssertion {
 }
 
 /// Options for building a SAML 2.0 `<samlp:LogoutRequest>`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+///
+/// `Debug` is redacted: the `NameID`, its qualifiers, the `SessionIndex` and the `RelayState` are
+/// never printed.
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct LogoutRequestOptions {
     /// Subject `NameID` to log out.
     pub name_id: Option<String>,
@@ -529,7 +583,10 @@ pub struct LogoutRequestOptions {
 }
 
 /// Generated `<samlp:LogoutRequest>` and HTTP-Redirect URL.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` is redacted: it prints the ID and sizes, never the XML (which carries the `NameID`) or
+/// the URL.
+#[derive(Clone, PartialEq, Eq)]
 pub struct LogoutRequestResult {
     /// Generated `ID` attribute — pass to `process_logout_response_redirect` as `expected_in_response_to`.
     pub id: String,
@@ -540,7 +597,9 @@ pub struct LogoutRequestResult {
 }
 
 /// Generated `<samlp:LogoutResponse>` and HTTP-Redirect URL.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` is redacted: it prints the ID and sizes, never the XML or the URL.
+#[derive(Clone, PartialEq, Eq)]
 pub struct LogoutResponseResult {
     /// Generated `ID` attribute.
     pub id: String,
@@ -551,7 +610,9 @@ pub struct LogoutResponseResult {
 }
 
 /// Verified incoming IdP-initiated `<samlp:LogoutRequest>` parsed from HTTP-Redirect.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` is redacted: the `NameID`, `SessionIndex` values and `RelayState` are never printed.
+#[derive(Clone, PartialEq, Eq)]
 pub struct ParsedLogoutRequest {
     /// `ID` of the incoming `LogoutRequest` (pass to `build_logout_response` as `in_response_to`).
     pub id: String,
@@ -568,7 +629,9 @@ pub struct ParsedLogoutRequest {
 }
 
 /// Verified incoming `<samlp:LogoutResponse>` parsed from HTTP-Redirect.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` is redacted: the `RelayState` is never printed.
+#[derive(Clone, PartialEq, Eq)]
 pub struct ParsedLogoutResponse {
     /// `ID` of the incoming `LogoutResponse`.
     pub id: String,
@@ -580,6 +643,75 @@ pub struct ParsedLogoutResponse {
     pub status_code: String,
     /// Optional `RelayState` from the query string.
     pub relay_state: Option<String>,
+}
+
+impl std::fmt::Debug for AuthnRequestResult {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AuthnRequestResult")
+            .field("id", &self.id)
+            .field("xml_len", &self.xml.len())
+            .field("redirect_url_len", &self.redirect_url.len())
+            .field("post_binding", &self.post_binding)
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for LogoutRequestOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LogoutRequestOptions")
+            .field("has_name_id", &self.name_id.is_some())
+            .field("name_id_format", &self.name_id_format)
+            .field("has_session_index", &self.session_index.is_some())
+            .field("has_relay_state", &self.relay_state.is_some())
+            .field("request_id", &self.request_id)
+            .field("issue_instant_unix", &self.issue_instant_unix)
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for LogoutRequestResult {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LogoutRequestResult")
+            .field("id", &self.id)
+            .field("xml_len", &self.xml.len())
+            .field("redirect_url_len", &self.redirect_url.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for LogoutResponseResult {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LogoutResponseResult")
+            .field("id", &self.id)
+            .field("xml_len", &self.xml.len())
+            .field("redirect_url_len", &self.redirect_url.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for ParsedLogoutRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ParsedLogoutRequest")
+            .field("id", &self.id)
+            .field("issuer", &self.issuer)
+            .field("name_id", &"<redacted>")
+            .field("name_id_format", &self.name_id_format)
+            .field("session_index_count", &self.session_indexes.len())
+            .field("has_relay_state", &self.relay_state.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for ParsedLogoutResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ParsedLogoutResponse")
+            .field("id", &self.id)
+            .field("in_response_to", &self.in_response_to)
+            .field("issuer", &self.issuer)
+            .field("status_code", &self.status_code)
+            .field("has_relay_state", &self.relay_state.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 /// Pure-Rust SAML 2.0 Service Provider client.
@@ -1083,19 +1215,26 @@ impl Saml2Client {
             None => sc_not_on_or_after,
         };
 
-        // <saml:AuthnStatement> (SessionIndex, SessionNotOnOrAfter).
+        // <saml:AuthnStatement>: exactly one direct child is the authentication evidence
+        // (PHP `Response::checkOneAuthnStatement()`); its SessionNotOnOrAfter must not have passed.
         let authn_stmts = direct_children(assertion, NS_SAML, "AuthnStatement");
-        let mut session_index = None;
-        let mut session_not_on_or_after = None;
-        if let Some(&stmt) = authn_stmts.first() {
-            session_index = stmt
-                .attribute("SessionIndex")
-                .filter(|s| !s.is_empty())
-                .map(ToOwned::to_owned);
-            if let Some(snoa) = stmt.attribute("SessionNotOnOrAfter") {
-                session_not_on_or_after = Some(parse_saml_timestamp(snoa)?);
+        let [stmt] = authn_stmts.as_slice() else {
+            return Err(Saml2Error::InvalidAuthnStatementCount(authn_stmts.len()));
+        };
+        let session_index = stmt
+            .attribute("SessionIndex")
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned);
+        let session_not_on_or_after = match stmt.attribute("SessionNotOnOrAfter") {
+            Some(snoa) => {
+                let snoa = parse_saml_timestamp(snoa)?;
+                if now_unix_secs >= snoa.saturating_add(skew) {
+                    return Err(Saml2Error::SessionExpired);
+                }
+                Some(snoa)
             }
-        }
+            None => None,
+        };
 
         // <saml:AttributeStatement> (rejects comment-splitting inside every <saml:AttributeValue>).
         let mut attributes: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -1146,6 +1285,7 @@ impl Saml2Client {
             attributes,
             friendly_attributes,
             not_on_or_after: effective_not_on_or_after,
+            replay_cache_until: effective_not_on_or_after.saturating_add(skew),
             response_signed,
             assertion_signed,
         })
@@ -1438,15 +1578,7 @@ impl Saml2Client {
             }
         }
 
-        if let Some(dest) = root.attribute("Destination")
-            && let Some(ref sls_url) = self.config.sp.sls_url
-            && dest != sls_url
-        {
-            return Err(Saml2Error::InvalidDestination {
-                expected: sls_url.clone(),
-                actual: dest.to_owned(),
-            });
-        }
+        self.validate_logout_destination(root, params.verified_algorithm.is_some())?;
 
         let issuers = direct_children(root, NS_SAML, "Issuer");
         if issuers.len() != 1 {
@@ -1544,15 +1676,7 @@ impl Saml2Client {
             });
         }
 
-        if let Some(dest) = root.attribute("Destination")
-            && let Some(ref sls_url) = self.config.sp.sls_url
-            && dest != sls_url
-        {
-            return Err(Saml2Error::InvalidDestination {
-                expected: sls_url.clone(),
-                actual: dest.to_owned(),
-            });
-        }
+        self.validate_logout_destination(root, params.verified_algorithm.is_some())?;
 
         let issuers = direct_children(root, NS_SAML, "Issuer");
         if issuers.len() != 1 {
@@ -1577,6 +1701,32 @@ impl Saml2Client {
             status_code: STATUS_SUCCESS.to_owned(),
             relay_state: params.relay_state,
         })
+    }
+}
+
+impl Saml2Client {
+    /// Checks a logout message's `Destination` against the SP SLS URL.
+    ///
+    /// A signed HTTP-Redirect message is bound to its receiving endpoint (SAML 2.0 Bindings
+    /// §3.4.5.2): it requires a configured `sp.sls_url` and a `Destination` equal to it. An unsigned
+    /// message (accepted only when signatures are not required) is checked when both are present.
+    fn validate_logout_destination(&self, root: Node<'_, '_>, signed: bool) -> Result<()> {
+        let destination = root.attribute("Destination");
+        let sls_url = self.config.sp.sls_url.as_deref().filter(|s| !s.trim().is_empty());
+        match (sls_url, destination) {
+            (Some(expected), Some(actual)) if actual != expected => Err(Saml2Error::InvalidDestination {
+                expected: expected.to_owned(),
+                actual: actual.to_owned(),
+            }),
+            (Some(expected), None) if signed => Err(Saml2Error::InvalidDestination {
+                expected: expected.to_owned(),
+                actual: String::new(),
+            }),
+            (None, _) if signed => Err(Saml2Error::Configuration(
+                "SP `sls_url` must be configured to accept signed logout messages".to_owned(),
+            )),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -1794,6 +1944,61 @@ fn validate_conditions(
         None => None,
     };
 
+    // SAML 2.0 Core §2.5.1.1: a condition the relying party cannot evaluate makes the assertion
+    // invalid. Inspect every child; only the standard, evaluable conditions are accepted.
+    let mut one_time_use = 0usize;
+    let mut proxy_restrictions = 0usize;
+    for child in conditions.children() {
+        match child.node_type() {
+            roxmltree::NodeType::Element => {}
+            roxmltree::NodeType::Text => {
+                if child.text().is_some_and(|t| !t.trim().is_empty()) {
+                    return Err(Saml2Error::UnsupportedCondition(
+                        "`<saml:Conditions>` must not contain character data".to_owned(),
+                    ));
+                }
+                continue;
+            }
+            _ => continue,
+        }
+        let (namespace, name) = (child.tag_name().namespace(), child.tag_name().name());
+        if namespace != Some(NS_SAML) {
+            return Err(Saml2Error::UnsupportedCondition(format!(
+                "unknown condition element `{name}`"
+            )));
+        }
+        match name {
+            "AudienceRestriction" => {}
+            "OneTimeUse" => {
+                // §2.5.1.5: at most one, empty. The SP consumes assertions once (the replay cache
+                // enforces it) and never caches them for reuse, so the condition is satisfied.
+                one_time_use += 1;
+                if one_time_use > 1 || child.has_children() || child.attributes().next().is_some() {
+                    return Err(Saml2Error::UnsupportedCondition(
+                        "`<saml:OneTimeUse>` must appear at most once and be empty".to_owned(),
+                    ));
+                }
+            }
+            "ProxyRestriction" => {
+                // §2.5.1.6: at most one; it limits assertions the relying party issues on the
+                // basis of this one. This SP never issues assertions, so only the shape is checked.
+                proxy_restrictions += 1;
+                if proxy_restrictions > 1 {
+                    return Err(Saml2Error::UnsupportedCondition(
+                        "`<saml:ProxyRestriction>` must appear at most once".to_owned(),
+                    ));
+                }
+                validate_proxy_restriction(child)?;
+            }
+            other => {
+                // Includes `<saml:Condition xsi:type="...">` extensions, which this SP can't evaluate.
+                return Err(Saml2Error::UnsupportedCondition(format!(
+                    "unknown condition element `saml:{other}`"
+                )));
+            }
+        }
+    }
+
     let audience_restrictions = direct_children(conditions, NS_SAML, "AudienceRestriction");
     if audience_restrictions.is_empty() {
         return Err(Saml2Error::InvalidAudience {
@@ -1819,4 +2024,29 @@ fn validate_conditions(
     }
 
     Ok(cond_noa)
+}
+
+/// Checks the shape of a `<saml:ProxyRestriction>`: an optional non-negative integer `Count` and
+/// only `<saml:Audience>` children.
+fn validate_proxy_restriction(node: Node<'_, '_>) -> Result<()> {
+    for attr in node.attributes() {
+        let valid = attr.namespace().is_none()
+            && attr.name() == "Count"
+            && !attr.value().is_empty()
+            && attr.value().bytes().all(|b| b.is_ascii_digit());
+        if !valid {
+            return Err(Saml2Error::UnsupportedCondition(
+                "`<saml:ProxyRestriction>` accepts only a non-negative integer `Count`".to_owned(),
+            ));
+        }
+    }
+    for child in node.children().filter(Node::is_element) {
+        if child.tag_name().namespace() != Some(NS_SAML) || child.tag_name().name() != "Audience" {
+            return Err(Saml2Error::UnsupportedCondition(
+                "`<saml:ProxyRestriction>` may only contain `<saml:Audience>`".to_owned(),
+            ));
+        }
+        strict_element_text(child, "saml:Audience")?;
+    }
+    Ok(())
 }

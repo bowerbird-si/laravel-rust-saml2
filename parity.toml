@@ -58,6 +58,7 @@ tests = [
   "crates/core/tests/c14n_differential.rs::exclusive_c14n_matches_libxml2_on_random_documents",
   "crates/core/tests/hardening.rs::c14n_spec_edge_cases",
   "crates/core/tests/hardening.rs::enveloped_transform_excludes_only_the_signature_being_verified",
+  "crates/core/tests/release_gate.rs::relative_namespace_uris_fail_canonicalization",
 ]
 
 [[ability]]
@@ -75,6 +76,9 @@ tests = [
   "crates/core/tests/xsw_corpus.rs::xsw_1_through_8_ecdsa_p256_corpus",
   "crates/core/tests/xsw_corpus.rs::xsw_1_through_8_php_rsa2048_corpus",
   "crates/core/tests/hardening.rs::message_signed_only_still_extracts_from_the_single_direct_assertion",
+  "crates/core/tests/release_gate.rs::bare_id_reference_is_digested_without_comments_even_with_a_with_comments_transform",
+  "crates/core/tests/release_gate.rs::signed_info_uses_its_declared_canonicalization_mode",
+  "crates/core/tests/release_gate.rs::signer_inserts_after_the_real_start_tag_end",
 ]
 
 [[ability]]
@@ -122,7 +126,21 @@ tests = [
   "crates/core/tests/hardening.rs::repeated_attribute_names_are_rejected_by_default",
   "crates/core/tests/hardening.rs::success_with_nested_error_status_is_rejected",
   "crates/core/tests/hardening.rs::signed_response_requires_destination",
+  "crates/core/tests/release_gate.rs::acs_requires_exactly_one_authn_statement",
+  "crates/core/tests/release_gate.rs::expired_session_not_on_or_after_is_rejected_with_skew",
+  "crates/core/tests/release_gate.rs::replay_cache_until_matches_the_verifier_cutoff",
   "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",
+]
+
+[[ability]]
+id = "fail-closed-assertion-conditions"
+upstream = "OneLogin\\Saml2\\Response::isValid() Conditions handling (AudienceRestriction only; other conditions ignored)"
+status = "diverged"
+core = false
+reason = "Security hardening per SAML 2.0 Core §2.5.1.1: Rust inspects every `<saml:Conditions>` child, evaluates `AudienceRestriction`, `OneTimeUse` and `ProxyRestriction`, and rejects an assertion carrying any other condition (`UnsupportedCondition`), including `<saml:Condition xsi:type=...>` extensions, which PHP silently ignores."
+tests = [
+  "crates/core/tests/release_gate.rs::unknown_or_malformed_conditions_are_rejected",
+  "crates/core/tests/release_gate.rs::standard_evaluable_conditions_are_accepted",
 ]
 
 [[ability]]
@@ -184,6 +202,7 @@ tests = [
   "conformance/cases/metadata.json#meta-federation-entity-selection-by-id",
   "conformance/cases/metadata.json#meta-preferred-post-binding-and-nameid",
   "crates/core/tests/hardening.rs::idp_metadata_rejects_script_endpoints",
+  "crates/core/tests/release_gate.rs::key_descriptor_use_must_be_signing_encryption_or_absent",
 ]
 
 [[ability]]
@@ -195,17 +214,22 @@ reason = "Security hardening: SP and IdP endpoint URLs, including metadata `Loca
 tests = [
   "crates/core/tests/hardening.rs::endpoint_urls_must_be_https_absolute",
   "crates/core/tests/hardening.rs::idp_metadata_rejects_script_endpoints",
+  "crates/core/tests/release_gate.rs::metadata_url_errors_name_the_field_not_the_url",
   "crates/laravel-rust-saml2/tests/adapter.rs::environment_flags_cannot_disable_fail_closed_validation",
 ]
 
 [[ability]]
 id = "single-logout-slo"
 upstream = "Slides\\Saml2\\Auth::logout(), Auth::sls(), OneLogin\\Saml2\\LogoutRequest and LogoutResponse HTTP-Redirect signature verification"
-status = "covered"
+status = "diverged"
 core = true
+reason = "Security hardening per SAML 2.0 Bindings §3.4.5.2: a signed HTTP-Redirect `LogoutRequest` or `LogoutResponse` requires a configured SP `sls_url` and a `Destination` equal to it (PHP checks `Destination` only when present), and the raw query and every binding parameter are size-checked before decoding or signature verification."
 tests = [
   "crates/core/tests/protocol_and_slo.rs::signed_authn_request_and_single_logout_roundtrip",
   "crates/core/tests/hardening.rs::redirect_query_smuggling_is_rejected",
+  "crates/core/tests/release_gate.rs::signed_logout_request_requires_matching_destination",
+  "crates/core/tests/release_gate.rs::signed_logout_response_requires_matching_destination",
+  "crates/core/tests/release_gate.rs::oversized_redirect_input_fails_before_any_decoding_or_crypto",
 ]
 
 [[ability]]
@@ -230,4 +254,6 @@ tests = [
   "crates/laravel-rust-saml2/tests/adapter.rs::saml2_config_loads_laravel_and_bookstack_env_vars_and_redacts_private_key",
   "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",
   "crates/laravel-rust-saml2/tests/adapter.rs::private_key_material_never_reaches_debug_or_errors",
+  "crates/core/tests/release_gate.rs::assertion_and_binding_debug_output_is_redacted",
+  "crates/core/tests/release_gate.rs::error_debug_and_display_are_sanitized_and_mask_url_credentials",
 ]

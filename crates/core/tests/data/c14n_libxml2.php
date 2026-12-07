@@ -5,6 +5,11 @@
 //
 // One known libxml2 deviation is avoided on purpose: libxml2 writes `&` in a namespace URI as
 // `&#38;`, while Canonical XML 1.0 §2.3 requires `&amp;` (our output). No URI here contains `&`.
+//
+// After the random cases it appends fixed oracle cases for Canonical XML 1.0 §2.1: libxml2 fails
+// canonicalization on relative namespace URIs (recorded as `"expected": null`) and accepts absolute
+// URIs and the `xmlns=""` undeclaration. The header records how many random documents were
+// generated, how many libxml2 kept, and how many fixed cases follow.
 mt_srand((int)($argv[1] ?? 1));
 $N = (int)($argv[2] ?? 2000);
 $prefixes = ['a','b','c','ds','saml','x'];
@@ -63,4 +68,24 @@ for($n=0;$n<$N;$n++){
   if($c===false) continue;
   $out[]=['xml'=>$xml,'idx'=>$idx,'wc'=>$wc,'pl'=>$pl,'expected'=>$c];
 }
-echo json_encode(['generator'=>'c14n_libxml2.php','php'=>PHP_VERSION,'libxml'=>LIBXML_DOTTED_VERSION,'cases'=>$out], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT), "\n";
+$randomRetained=count($out);
+$fixed=[
+  ['<a:r xmlns:a="relative/path"/>',0],
+  ['<r xmlns="relative"/>',0],
+  ['<r xmlns:a="urn:ok"><c xmlns:q="../up"/></r>',0],
+  ['<r xmlns:a="1bad:scheme"/>',0],
+  ['<r xmlns:a="#frag"/>',0],
+  ['<r xmlns:a="rel"><c ID="_c"/></r>',1],
+  ['<r xmlns="https://example.com/ns"><c xmlns=""/></r>',0],
+  ['<a:r xmlns:a="x+y-z.w:opaque"><a:c/></a:r>',0],
+];
+foreach($fixed as [$xml,$idx]){
+  foreach([false,true] as $wc){
+    $doc=new DOMDocument();
+    if(!$doc->loadXML($xml)) { fwrite(STDERR, "fixed case failed to load: $xml\n"); exit(1); }
+    $els=[]; foreach($doc->getElementsByTagName('*') as $e) $els[]=$e;
+    $c=@$els[$idx]->C14N(true,$wc);
+    $out[]=['xml'=>$xml,'idx'=>$idx,'wc'=>$wc,'pl'=>[],'expected'=>$c===false?null:$c];
+  }
+}
+echo json_encode(['generator'=>'c14n_libxml2.php','php'=>PHP_VERSION,'libxml'=>LIBXML_DOTTED_VERSION,'generated'=>$N,'random_retained'=>$randomRetained,'fixed'=>count($out)-$randomRetained,'cases'=>$out], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT), "\n";

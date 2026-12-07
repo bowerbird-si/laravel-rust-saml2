@@ -127,6 +127,19 @@ fn service_provider_discovers_config_and_auth_and_service_verify_php_response() 
     assert_eq!(details.name, "Frank Example");
     assert_eq!(details.external_id, "frank@example.com");
     assert_eq!(details.groups, vec!["admins", "editors", "readers"]);
+
+    // Debug output of the authenticated user and the mapped details is metadata only.
+    let rendered = format!("{user:?} {details:?} {:?}", user.assertion());
+    for secret in [
+        "frank@example.com",
+        "Frank Example",
+        "_sess_006",
+        "admins",
+        "editors",
+    ] {
+        assert!(!rendered.contains(secret), "`{secret}` leaked: {rendered}");
+    }
+    assert!(rendered.contains("Saml2User") && rendered.contains("replay_cache_until"));
 }
 
 fn base_env(cert_pem: &str) -> Vec<(&'static str, String)> {

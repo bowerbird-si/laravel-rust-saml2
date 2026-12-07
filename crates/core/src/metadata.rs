@@ -1,6 +1,6 @@
 //! SAML 2.0 Service Provider metadata generation and Identity Provider metadata parsing.
 
-use crate::binding::{current_unix_secs, format_saml_timestamp, validate_endpoint_url};
+use crate::binding::{current_unix_secs, endpoint_url_violation, format_saml_timestamp};
 use crate::constants::{
     BINDING_HTTP_REDIRECT, DEFAULT_MAX_PAYLOAD_BYTES, DEFAULT_METADATA_CACHE_SECONDS,
     DEFAULT_METADATA_VALID_SECONDS, NS_DS, NS_MD, NS_SAMLP,
@@ -40,7 +40,8 @@ pub struct IdpMetadata {
     pub slo_service: Option<MetadataEndpoint>,
     /// All advertised Single Logout endpoints.
     pub slo_services: Vec<MetadataEndpoint>,
-    /// Signing X.509 certificates (`use="signing"` or omitted `use`, never `use="encryption"`).
+    /// Signing X.509 certificates (`use="signing"` or omitted `use`, never `use="encryption"`; any
+    /// other `use` value rejects the metadata).
     pub signing_certificates: Vec<X509Certificate>,
     /// Encryption X.509 certificates (`use="encryption"` or omitted `use`).
     pub encryption_certificates: Vec<X509Certificate>,
@@ -146,9 +147,19 @@ pub fn parse_idp_metadata_with_options(xml: &str, options: &IdpMetadataParseOpti
     let mut encryption_certificates = Vec::new();
 
     for key_desc in direct_children(idp_desc, NS_MD, "KeyDescriptor") {
-        let key_use = key_desc.attribute("use").map(str::trim);
-        let is_signing = key_use.is_none_or(|u| !u.eq_ignore_ascii_case("encryption"));
-        let is_encryption = key_use.is_none_or(|u| !u.eq_ignore_ascii_case("signing"));
+        // SAML 2.0 Metadata §2.4.1.1: `use` is `signing` or `encryption`; absent means both. Any
+        // other value (wrong case, empty, unknown) is a malformed descriptor and never a signing key.
+        let (is_signing, is_encryption) = match key_desc.attribute("use") {
+            None => (true, true),
+            Some("signing") => (true, false),
+            Some("encryption") => (false, true),
+            Some(_) => {
+                return Err(Saml2Error::InvalidMetadata(
+                    "`<md:KeyDescriptor>` has an unsupported `use` value (expected `signing` or `encryption`)"
+                        .to_owned(),
+                ));
+            }
+        };
 
         for key_info in direct_children(key_desc, NS_DS, "KeyInfo") {
             for x509_data in direct_children(key_info, NS_DS, "X509Data") {
@@ -218,12 +229,15 @@ fn parse_endpoints(idp_desc: roxmltree::Node<'_, '_>, local_name: &str) -> Resul
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(ToOwned::to_owned);
-        for url in std::iter::once(location).chain(response_location.as_deref()) {
-            validate_endpoint_url(url, local_name, true).map_err(|_| {
-                Saml2Error::InvalidMetadata(format!(
-                    "`<md:{local_name}>` has an invalid endpoint URL `{url}`"
-                ))
-            })?;
+        for (attr, url) in std::iter::once(("Location", location))
+            .chain(response_location.as_deref().map(|r| ("ResponseLocation", r)))
+        {
+            // Name the field and the violated rule only: the rejected URL may carry credentials.
+            if let Some(why) = endpoint_url_violation(url, true) {
+                return Err(Saml2Error::InvalidMetadata(format!(
+                    "`<md:{local_name}>` `{attr}` {why}"
+                )));
+            }
         }
         endpoints.push(MetadataEndpoint {
             binding: binding.to_owned(),

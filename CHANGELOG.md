@@ -53,3 +53,19 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
   `RelayState` is returned normalized and may not carry surrounding whitespace.
 - Prefixes bound to an empty namespace and XML-illegal characters in configured values are
   rejected; error messages escape and truncate untrusted values.
+- An assertion must carry exactly one `AuthnStatement` whose `SessionNotOnOrAfter` has not passed
+  (`InvalidAuthnStatementCount`, `SessionExpired`), and any `<saml:Conditions>` child other than
+  `AudienceRestriction`, `OneTimeUse` and `ProxyRestriction` rejects it (`UnsupportedCondition`).
+- `SamlAssertion::replay_cache_until` gives the skew-inclusive cutoff a replay cache must cover.
+- Signed HTTP-Redirect logout messages require `sp.sls_url` and a matching `Destination`.
+- HTTP-Redirect queries and each binding parameter are size-checked before decoding or signature
+  verification (`max_redirect_query_bytes`, `MAX_REDIRECT_SIG_ALG_BYTES`,
+  `MAX_REDIRECT_SIGNATURE_BYTES`).
+- Bare `#ID` XML-DSig references are digested without comments (XML-DSig §4.4.3.3), and relative
+  namespace URIs fail canonicalization (Canonical XML 1.0 §2.1).
+- IdP metadata with a `KeyDescriptor use` other than `signing` or `encryption` is rejected, and
+  metadata URL errors no longer echo the URL.
+- `Saml2Error`'s `Debug` is sanitized like its `Display` and masks URL userinfo; assertion, user,
+  logout, binding and request types have redacted `Debug` output.
+- `sign_enveloped_xml` finds the root start tag's end with a quote-aware scan and supports a
+  self-closing root.

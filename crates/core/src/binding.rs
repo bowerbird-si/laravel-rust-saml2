@@ -28,8 +28,37 @@ const RFC3986_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
 /// Maximum permitted byte length of a `RelayState` value.
 pub const MAX_RELAY_STATE_BYTES: usize = 2048;
 
+/// Maximum raw (still percent-encoded) byte length of an HTTP-Redirect `SigAlg` parameter.
+pub const MAX_REDIRECT_SIG_ALG_BYTES: usize = 256;
+
+/// Maximum raw (still percent-encoded) byte length of an HTTP-Redirect `Signature` parameter.
+///
+/// An 8192-bit RSA signature is 1024 bytes, 1368 Base64 characters, and at most three times that
+/// once every character is percent-encoded.
+pub const MAX_REDIRECT_SIGNATURE_BYTES: usize = 4200;
+
+/// Percent-encoding can triple a value's length on the wire.
+const PERCENT_ENCODING_FACTOR: usize = 3;
+
+/// Room for parameter names, separators and a few unrelated application parameters.
+const REDIRECT_QUERY_OVERHEAD_BYTES: usize = 2048;
+
+/// The longest raw HTTP-Redirect query string accepted for a given decoded payload limit.
+#[must_use]
+pub fn max_redirect_query_bytes(max_b64_bytes: usize) -> usize {
+    max_b64_bytes
+        .saturating_add(MAX_RELAY_STATE_BYTES)
+        .saturating_mul(PERCENT_ENCODING_FACTOR)
+        .saturating_add(MAX_REDIRECT_SIG_ALG_BYTES)
+        .saturating_add(MAX_REDIRECT_SIGNATURE_BYTES)
+        .saturating_add(REDIRECT_QUERY_OVERHEAD_BYTES)
+}
+
 /// Payload for submitting a SAML 2.0 message via the HTTP-POST binding (`<form method="POST">`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` is redacted: it shows the target URL, field name and sizes, never the encoded message or
+/// the `RelayState`.
+#[derive(Clone, PartialEq, Eq)]
 pub struct HttpPostBinding {
     /// Target IdP or SP endpoint URL (`form action`).
     pub action_url: String,
@@ -42,7 +71,10 @@ pub struct HttpPostBinding {
 }
 
 /// Parsed parameters extracted from an incoming HTTP-Redirect raw query string.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` is redacted: it shows sizes and the verified algorithm, never the decoded XML or the
+/// `RelayState`.
+#[derive(Clone, PartialEq, Eq)]
 pub struct RedirectBindingParams {
     /// Decoded and inflated SAML XML message.
     pub xml: String,
@@ -50,6 +82,27 @@ pub struct RedirectBindingParams {
     pub relay_state: Option<String>,
     /// Verified signature algorithm if a `Signature` parameter was present and verified.
     pub verified_algorithm: Option<SignatureAlgorithm>,
+}
+
+impl std::fmt::Debug for HttpPostBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HttpPostBinding")
+            .field("action_url", &self.action_url)
+            .field("field_name", &self.field_name)
+            .field("saml_message_len", &self.saml_message.len())
+            .field("has_relay_state", &self.relay_state.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for RedirectBindingParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RedirectBindingParams")
+            .field("xml_len", &self.xml.len())
+            .field("has_relay_state", &self.relay_state.is_some())
+            .field("verified_algorithm", &self.verified_algorithm)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Percent-encodes `input` per RFC 3986 §2.3 with uppercase hex digits (matching PHP `rawurlencode`).
@@ -218,6 +271,10 @@ pub fn build_redirect_url(
 /// - Rejects duplicate query parameters (`SAMLRequest`, `SAMLResponse`, `RelayState`, `SigAlg`,
 ///   `Signature`), a query carrying both `SAMLRequest` and `SAMLResponse`, and binding parameter
 ///   names that are percent-encoded (`SAML%52equest`) so a decoded view can't disagree.
+/// - Bounds the raw query ([`max_redirect_query_bytes`]) and every binding parameter (`max_b64_bytes`
+///   for the message, [`MAX_RELAY_STATE_BYTES`], [`MAX_REDIRECT_SIG_ALG_BYTES`],
+///   [`MAX_REDIRECT_SIGNATURE_BYTES`]) before any Base64 decoding, signed-query allocation or
+///   signature verification; DEFLATE inflation is separately capped at `max_inflated_bytes`.
 /// - When `require_signature` is `true`, rejects unsigned queries with [`Saml2Error::SignatureMissing`].
 /// - Whenever `Signature` (or `SigAlg`) is present, verifies it against `idp_certs` and
 ///   `allowed_algorithms` (even if `require_signature` is `false`).
@@ -231,6 +288,13 @@ pub fn parse_and_verify_redirect_query(
     max_b64_bytes: usize,
     max_inflated_bytes: usize,
 ) -> Result<RedirectBindingParams> {
+    let max_query = max_redirect_query_bytes(max_b64_bytes);
+    if raw_query.len() > max_query {
+        return Err(Saml2Error::PayloadTooLarge {
+            limit: max_query,
+            actual: raw_query.len(),
+        });
+    }
     let stripped = raw_query.strip_prefix('?').unwrap_or(raw_query);
 
     let mut raw_payload: Option<&str> = None;
@@ -270,6 +334,23 @@ pub fn parse_and_verify_redirect_query(
             )));
         }
 
+        let raw_limit = if key == param_name || key == other_message_param {
+            max_b64_bytes.saturating_mul(PERCENT_ENCODING_FACTOR)
+        } else if key == "RelayState" {
+            MAX_RELAY_STATE_BYTES.saturating_mul(PERCENT_ENCODING_FACTOR)
+        } else if key == "SigAlg" {
+            MAX_REDIRECT_SIG_ALG_BYTES
+        } else if key == "Signature" {
+            MAX_REDIRECT_SIGNATURE_BYTES
+        } else {
+            usize::MAX
+        };
+        if value.len() > raw_limit {
+            return Err(Saml2Error::InvalidBinding(format!(
+                "query parameter `{key}` exceeds {raw_limit} bytes"
+            )));
+        }
+
         if key == param_name {
             if raw_payload.replace(value).is_some() {
                 return Err(Saml2Error::InvalidBinding(format!(
@@ -301,6 +382,33 @@ pub fn parse_and_verify_redirect_query(
 
     let raw_payload = raw_payload
         .ok_or_else(|| Saml2Error::InvalidBinding(format!("missing query parameter `{param_name}`")))?;
+
+    // Decode the bounded text parameters and enforce their decoded limits before any signature
+    // work, so an oversized value fails without touching Base64, DEFLATE or the public-key code.
+    let decoded_payload_b64 = percent_decode_str(raw_payload)
+        .decode_utf8()
+        .map_err(|err| Saml2Error::InvalidBinding(format!("invalid `{param_name}` UTF-8: {err}")))?;
+    if decoded_payload_b64.len() > max_b64_bytes {
+        return Err(Saml2Error::PayloadTooLarge {
+            limit: max_b64_bytes,
+            actual: decoded_payload_b64.len(),
+        });
+    }
+    let relay_state = match raw_relay_state {
+        Some(rs_raw) => {
+            let decoded = percent_decode_str(rs_raw)
+                .decode_utf8()
+                .map_err(|err| Saml2Error::InvalidBinding(format!("invalid `RelayState` UTF-8: {err}")))?
+                .into_owned();
+            if decoded.len() > MAX_RELAY_STATE_BYTES {
+                return Err(Saml2Error::InvalidBinding(format!(
+                    "`RelayState` exceeds {MAX_RELAY_STATE_BYTES} bytes"
+                )));
+            }
+            Some(decoded)
+        }
+        None => None,
+    };
 
     let verified_algorithm = match (raw_sig_alg, raw_signature) {
         (Some(alg_raw), Some(sig_raw)) => {
@@ -362,20 +470,7 @@ pub fn parse_and_verify_redirect_query(
         }
     };
 
-    let decoded_payload_b64 = percent_decode_str(raw_payload)
-        .decode_utf8()
-        .map_err(|err| Saml2Error::InvalidBinding(format!("invalid `{param_name}` UTF-8: {err}")))?;
     let xml = decode_redirect_payload(&decoded_payload_b64, max_b64_bytes, max_inflated_bytes)?;
-
-    let relay_state = match raw_relay_state {
-        Some(rs_raw) => Some(
-            percent_decode_str(rs_raw)
-                .decode_utf8()
-                .map_err(|err| Saml2Error::InvalidBinding(format!("invalid `RelayState` UTF-8: {err}")))?
-                .into_owned(),
-        ),
-        None => None,
-    };
 
     Ok(RedirectBindingParams {
         xml,
@@ -497,39 +592,47 @@ pub fn validate_relay_state(relay_state: &str, allowed_origins: &[&str]) -> Resu
 /// assert!(validate_endpoint_url("javascript:alert(1)", "sso_url", true).is_err());
 /// ```
 pub fn validate_endpoint_url(url: &str, label: &str, allow_insecure_http: bool) -> Result<()> {
-    let invalid = |why: &str| Saml2Error::Configuration(format!("`{label}` {why}"));
-    if url.trim() != url || url.chars().any(char::is_control) {
-        return Err(invalid(
-            "must not contain whitespace padding or control characters",
-        ));
+    match endpoint_url_violation(url, allow_insecure_http) {
+        Some(why) => Err(Saml2Error::Configuration(format!("`{label}` {why}"))),
+        None => Ok(()),
     }
-    let parsed = Url::parse(url).map_err(|_| invalid("must be an absolute URL"))?;
+}
+
+/// Why `url` is not an acceptable endpoint URL, or `None` when it is. The reason never echoes the
+/// URL itself (which may carry `user:pass@` credentials).
+pub(crate) fn endpoint_url_violation(url: &str, allow_insecure_http: bool) -> Option<&'static str> {
+    endpoint_url_check(url, allow_insecure_http).err()
+}
+
+fn endpoint_url_check(url: &str, allow_insecure_http: bool) -> std::result::Result<(), &'static str> {
+    if url.trim() != url || url.chars().any(char::is_control) {
+        return Err("must not contain whitespace padding or control characters");
+    }
+    let parsed = Url::parse(url).map_err(|_| "must be an absolute URL")?;
     // The WHATWG parser silently repairs `https:/host`, `https:host` and `https:\\host`; require
     // the literal `scheme://` form so the stored string means the same thing everywhere.
     let has_authority = url
         .get(..parsed.scheme().len() + 3)
         .is_some_and(|head| head.eq_ignore_ascii_case(&format!("{}://", parsed.scheme())));
     if !has_authority || url.contains('\\') {
-        return Err(invalid("must start with `https://` and contain no backslashes"));
+        return Err("must start with `https://` and contain no backslashes");
     }
     match parsed.scheme() {
         "https" => {}
         "http" if allow_insecure_http || is_loopback_host(&parsed) => {}
         "http" => {
-            return Err(invalid(
-                "must use https (http is allowed only for loopback hosts)",
-            ));
+            return Err("must use https (http is allowed only for loopback hosts)");
         }
-        _ => return Err(invalid("must use the https scheme")),
+        _ => return Err("must use the https scheme"),
     }
     if parsed.host_str().is_none_or(str::is_empty) {
-        return Err(invalid("must have a host"));
+        return Err("must have a host");
     }
     if !parsed.username().is_empty() || parsed.password().is_some() {
-        return Err(invalid("must not contain userinfo"));
+        return Err("must not contain userinfo");
     }
     if parsed.fragment().is_some() {
-        return Err(invalid("must not contain a fragment"));
+        return Err("must not contain a fragment");
     }
     Ok(())
 }

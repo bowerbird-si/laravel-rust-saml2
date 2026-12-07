@@ -7,7 +7,11 @@ const MAX_DISPLAY_CHARS: usize = 256;
 
 /// Renders a possibly attacker-controlled value for an error message: control characters
 /// (CR, LF, ESC, …) are escaped so they can't forge log lines, and long values are truncated.
+///
+/// The userinfo of any `scheme://user:pass@host` URL inside the value is replaced with `***`, so a
+/// credential embedded in a rejected URL never reaches a log.
 fn untrusted(value: &str) -> String {
+    let value = mask_url_userinfo(value);
     let mut out = String::with_capacity(value.len().min(MAX_DISPLAY_CHARS));
     for (count, ch) in value.chars().enumerate() {
         if count == MAX_DISPLAY_CHARS {
@@ -27,6 +31,33 @@ fn untrusted_opt(value: Option<&str>) -> String {
     value.map_or_else(|| "none".to_owned(), untrusted)
 }
 
+/// Replaces the userinfo part (`user:pass@`) of every `scheme://` authority in `value` with `***@`.
+fn mask_url_userinfo(value: &str) -> std::borrow::Cow<'_, str> {
+    if !value.contains("://") || !value.contains('@') {
+        return std::borrow::Cow::Borrowed(value);
+    }
+    let mut out = String::with_capacity(value.len());
+    let mut rest = value;
+    while let Some(pos) = rest.find("://") {
+        let (head, tail) = rest.split_at(pos + 3);
+        out.push_str(head);
+        let authority_end = tail
+            .find(|c: char| matches!(c, '/' | '?' | '#' | '`' | '\'') || c.is_whitespace())
+            .unwrap_or(tail.len());
+        let authority = &tail[..authority_end];
+        match authority.rfind('@') {
+            Some(at) => {
+                out.push_str("***");
+                out.push_str(&authority[at..]);
+            }
+            None => out.push_str(authority),
+        }
+        rest = &tail[authority_end..];
+    }
+    out.push_str(rest);
+    std::borrow::Cow::Owned(out)
+}
+
 /// Result alias using [`Saml2Error`].
 pub type Result<T> = std::result::Result<T, Saml2Error>;
 
@@ -34,9 +65,10 @@ pub type Result<T> = std::result::Result<T, Saml2Error>;
 /// cryptographic verification, and protocol processing.
 ///
 /// Error messages never include private key material or raw secrets. Values copied from untrusted
-/// input are rendered with control characters escaped and truncated to 256 characters, so an error
-/// written to a log can't inject log lines.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
+/// input are rendered with control characters escaped, URL userinfo masked, and truncated to 256
+/// characters, so an error written to a log can't inject log lines or leak URL credentials. `Debug`
+/// renders the variant name and the same sanitized message, never the raw fields.
+#[derive(Clone, PartialEq, Eq, Error)]
 #[non_exhaustive]
 pub enum Saml2Error {
     /// Invalid or incomplete Service Provider, Identity Provider, or security configuration.
@@ -189,6 +221,20 @@ pub enum Saml2Error {
     #[error("SAML assertion has expired (NotOnOrAfter passed)")]
     AssertionExpired,
 
+    /// `<saml:AuthnStatement SessionNotOnOrAfter>` has passed beyond the allowed clock skew.
+    #[error("SAML session has expired (AuthnStatement SessionNotOnOrAfter passed)")]
+    SessionExpired,
+
+    /// The verified assertion does not carry exactly one direct `<saml:AuthnStatement>`.
+    #[error("SAML assertion must contain exactly one AuthnStatement, found {0}")]
+    InvalidAuthnStatementCount(usize),
+
+    /// `<saml:Conditions>` contains a condition this Service Provider cannot evaluate (an unknown
+    /// element, a `<saml:Condition xsi:type="...">` extension, or a malformed standard condition);
+    /// per SAML 2.0 Core §2.5.1.1 the assertion is then treated as invalid.
+    #[error("unsupported or invalid SAML assertion condition: {}", untrusted(.0))]
+    UnsupportedCondition(String),
+
     /// SAML Response did not contain an assertion.
     #[error("SAML response contains no assertion")]
     MissingAssertion,
@@ -229,4 +275,64 @@ pub enum Saml2Error {
     /// Cryptographic signing operation failed.
     #[error("signing failed: {}", untrusted(.0))]
     SigningFailed(String),
+}
+
+impl Saml2Error {
+    /// The variant name, used by the redacted `Debug` rendering.
+    const fn variant_name(&self) -> &'static str {
+        match self {
+            Self::Configuration(_) => "Configuration",
+            Self::InvalidXml(_) => "InvalidXml",
+            Self::DtdForbidden => "DtdForbidden",
+            Self::XmlLimitExceeded(_) => "XmlLimitExceeded",
+            Self::ProcessingInstructionForbidden => "ProcessingInstructionForbidden",
+            Self::DuplicateId(_) => "DuplicateId",
+            Self::CommentSplitting(_) => "CommentSplitting",
+            Self::PayloadTooLarge { .. } => "PayloadTooLarge",
+            Self::DecompressionLimitExceeded { .. } => "DecompressionLimitExceeded",
+            Self::Base64Decode(_) => "Base64Decode",
+            Self::Decompression(_) => "Decompression",
+            Self::Canonicalization(_) => "Canonicalization",
+            Self::UnsupportedAlgorithm(_) => "UnsupportedAlgorithm",
+            Self::UnsupportedTransform(_) => "UnsupportedTransform",
+            Self::InvalidKey(_) => "InvalidKey",
+            Self::SignatureMissing(_) => "SignatureMissing",
+            Self::SignatureStructure(_) => "SignatureStructure",
+            Self::DigestMismatch => "DigestMismatch",
+            Self::InvalidSignature => "InvalidSignature",
+            Self::EncryptedAssertionUnsupported => "EncryptedAssertionUnsupported",
+            Self::EncryptedNameIdUnsupported => "EncryptedNameIdUnsupported",
+            Self::StatusNotSuccess { .. } => "StatusNotSuccess",
+            Self::InvalidIssuer { .. } => "InvalidIssuer",
+            Self::InvalidDestination { .. } => "InvalidDestination",
+            Self::InvalidInResponseTo { .. } => "InvalidInResponseTo",
+            Self::InvalidSubjectConfirmation(_) => "InvalidSubjectConfirmation",
+            Self::InvalidAudience { .. } => "InvalidAudience",
+            Self::AssertionNotYetValid => "AssertionNotYetValid",
+            Self::AssertionExpired => "AssertionExpired",
+            Self::SessionExpired => "SessionExpired",
+            Self::InvalidAuthnStatementCount(_) => "InvalidAuthnStatementCount",
+            Self::UnsupportedCondition(_) => "UnsupportedCondition",
+            Self::MissingAssertion => "MissingAssertion",
+            Self::MultipleAssertions(_) => "MultipleAssertions",
+            Self::DuplicateAttributeName(_) => "DuplicateAttributeName",
+            Self::MissingNameId => "MissingNameId",
+            Self::InvalidTimestamp(_) => "InvalidTimestamp",
+            Self::InvalidMetadata(_) => "InvalidMetadata",
+            Self::InvalidRelayState(_) => "InvalidRelayState",
+            Self::InvalidBinding(_) => "InvalidBinding",
+            Self::SingleLogoutNotSupported => "SingleLogoutNotSupported",
+            Self::SigningFailed(_) => "SigningFailed",
+        }
+    }
+}
+
+/// `Debug` never bypasses the `Display` sanitization: it prints the variant name and the
+/// sanitized, length-capped message only (raw fields such as `StatusMessage` are omitted).
+impl std::fmt::Debug for Saml2Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple(self.variant_name())
+            .field(&self.to_string())
+            .finish()
+    }
 }

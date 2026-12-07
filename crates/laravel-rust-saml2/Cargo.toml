@@ -1,0 +1,20 @@
+[package]
+name = "laravel-rust-saml2"
+description = "Rust port of scaler-tech/laravel-saml2: pure-Rust SAML 2.0 Service Provider, Exclusive C14N, XML-DSig verification, and Laravel integration. Community package, not affiliated with Laravel."
+documentation = "https://docs.rs/laravel-rust-saml2"
+readme = "README.md"
+keywords = ["laravel", "saml2", "laravel-saml2", "scaler-tech"]
+categories = ["web-programming"]
+include = ["src/**", "examples/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

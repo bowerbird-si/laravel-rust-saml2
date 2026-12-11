@@ -6,7 +6,7 @@ Install `laravel-rust-saml2`, configure `SAML2_*` environment variables, registe
 
 | Crate | Framework dependency | Use when |
 | --- | --- | --- |
-| `laravel-rust-saml2` | `laravel-rust` 0.2 | Adding SAML 2.0 SSO, SLO, and BookStack-style attribute mapping to a Laravel for Rust app. |
+| `laravel-rust-saml2` | `laravel-rust` 0.3 | Adding SAML 2.0 SSO, SLO, and BookStack-style attribute mapping to a Laravel for Rust app. |
 | `laravel-rust-saml2-core` | none | Embedding pure-Rust SAML 2.0, Exclusive C14N, and XML-DSig verification in any Rust service. |
 
 Both crates enforce `#![forbid(unsafe_code)]` with zero OpenSSL, `libxml2`, or `xmlsec1` dependencies.
@@ -16,17 +16,17 @@ Both crates enforce `#![forbid(unsafe_code)]` with zero OpenSSL, `libxml2`, or `
 Add the Laravel adapter from crates.io:
 
 ```sh
-cargo add laravel-rust-saml2
+cargo add laravel-rust-saml2@0.2
 ```
 
 Or add it to `Cargo.toml`:
 
 ```toml
 [dependencies]
-laravel-rust-saml2 = "0.1"
+laravel-rust-saml2 = "0.2"
 ```
 
-If you do not need Laravel container integration, depend on `laravel-rust-saml2-core = "0.1"` directly.
+If you do not need Laravel container integration, depend on `laravel-rust-saml2-core = "0.2"` directly.
 
 ## Laravel for Rust setup
 

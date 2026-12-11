@@ -35,7 +35,7 @@ Map `scaler-tech/laravel-saml2` v2.7.2, `onelogin/php-saml` v4.6.0, and BookStac
    validation are rejected unconditionally. Configure full X.509 IdP certificates instead.
 4. **Strict `InResponseTo` by default:** `allow_unsolicited_responses` defaults to `false`. Set it
    to `true` only if you intentionally support IdP-initiated SSO.
-5. **No XML Encryption in 0.1.0:** `<saml:EncryptedAssertion>` and `<saml:EncryptedID>` return
+5. **No XML Encryption in 0.2.0:** `<saml:EncryptedAssertion>` and `<saml:EncryptedID>` return
    typed errors (`EncryptedAssertionUnsupported`, `EncryptedNameIdUnsupported`).
 6. **Validated `RelayState`:** `Saml2User::intended_url()` requires an explicit allowed-origins
    slice and rejects protocol-relative URLs, non-HTTP(S) schemes, and untrusted hosts.

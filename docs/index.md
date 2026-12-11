@@ -2,7 +2,7 @@
 
 Rust port of `scaler-tech/laravel-saml2` v2.7.2 and `onelogin/php-saml` v4.6.0: pure-Rust SAML 2.0 Service Provider, Exclusive C14N, and XML-DSig.
 
-`laravel-rust-saml2-core` implements XML parsing, Exclusive Canonicalization (`xml-exc-c14n#`), and XML-DSig verification clean-room in pure Rust with zero OpenSSL, `libxml2`, or `xmlsec1` C dependencies. `laravel-rust-saml2` adds `Saml2Config`, `Saml2ServiceProvider`, `Saml2Auth`, `Saml2User`, and `Saml2Service` for Laravel for Rust `0.2`, tested against 34 PHP 8.4 fixtures, an XSW 1–8 corpus, and 319 libxml2 C14N documents.
+`laravel-rust-saml2-core` implements XML parsing, Exclusive Canonicalization (`xml-exc-c14n#`), and XML-DSig verification clean-room in pure Rust with zero OpenSSL, `libxml2`, or `xmlsec1` C dependencies. `laravel-rust-saml2` adds `Saml2Config`, `Saml2ServiceProvider`, `Saml2Auth`, `Saml2User`, and `Saml2Service` for Laravel for Rust `0.3`, tested against 34 PHP 8.4 fixtures, an XSW 1–8 corpus, and 319 libxml2 C14N documents.
 
 Community package, not affiliated with Laravel.
 

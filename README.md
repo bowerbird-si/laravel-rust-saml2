@@ -158,6 +158,9 @@ See the [guide](https://github.com/bowerbird-si/laravel-rust-saml2/blob/main/doc
 <!-- /kit:counts -->
 
 <!-- kit:related -->
+## Related packages
+
+- [`laravel-go-saml2`](https://github.com/bowerbird-si/laravel-go-saml2): the Go version of this package.
 <!-- /kit:related -->
 
 ## Contributing

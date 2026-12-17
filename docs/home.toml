@@ -22,7 +22,7 @@ title = "Metadata import, rollover, and SLO"
 text = "Imports IdP metadata XML with `parse_idp_metadata`, supports multi-certificate IdP rollover (`SAML2_IDP_CERTS`), generates SP metadata XML, and handles SP- and IdP-initiated Single Logout."
 
 [[feature]]
-title = "Laravel for Rust 0.3 adapter"
+title = "Laravel for Rust 0.4 adapter"
 text = "Register `Saml2ServiceProvider` to load `Saml2Config` from `SAML2_*` variables, validate security policy on boot, and resolve singleton `Saml2Client`, `Saml2Auth`, and `Saml2Service`."
 
 [[feature]]

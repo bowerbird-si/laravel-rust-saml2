@@ -249,7 +249,7 @@ id = "laravel-service-provider-config-and-routes"
 upstream = "Slides\\Saml2\\ServiceProvider, config/saml2.php, multi-tenant Eloquent Tenant model, Artisan commands, and built-in routes"
 status = "diverged"
 core = false
-reason = "Native Laravel for Rust 0.2 integration: registers `Saml2Config` (`#[derive(Section)]` with `Zeroizing<String>` private key), `Saml2Client`, `Saml2Auth`, and `Saml2Service` via `Saml2ServiceProvider`. Applications bind their own HTTP routes and store `InResponseTo` / assertion replay state in their session or cache store rather than shipping Eloquent tenant migrations or global PHP superglobals (`$_POST`/`$_GET`/`$_SERVER`)."
+reason = "Native Laravel for Rust 0.5 integration: registers `Saml2Config` (`#[derive(Section)]` with `Zeroizing<String>` private key), `Saml2Client`, `Saml2Auth`, and `Saml2Service` via `Saml2ServiceProvider`. Applications bind their own HTTP routes and store `InResponseTo` / assertion replay state in their session or cache store rather than shipping Eloquent tenant migrations or global PHP superglobals (`$_POST`/`$_GET`/`$_SERVER`)."
 tests = [
   "crates/laravel-rust-saml2/tests/adapter.rs::saml2_config_loads_laravel_and_bookstack_env_vars_and_redacts_private_key",
   "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",

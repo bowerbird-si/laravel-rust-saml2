@@ -150,11 +150,11 @@ See the [guide](https://github.com/bowerbird-si/laravel-rust-saml2/blob/main/doc
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
 | `laravel-rust-saml2-core` | none | — | — | 1.99 |
-| `laravel-rust-saml2` | `laravel-rust` 0.5 | 0.5.0 | 0.5.0 | 1.99 |
+| `laravel-rust-saml2` | `laravel-rust` 0.7 | 0.7.0 | 0.7.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-63 tests · 34 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
+64 tests · 34 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

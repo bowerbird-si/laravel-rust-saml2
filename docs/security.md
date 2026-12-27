@@ -11,7 +11,8 @@ Review XML parser hardening, XSW 1–8 defenses, XML-DSig algorithm pinning, san
 - **Unique `ID` attributes:** duplicate values across `ID`, `Id`, `id`, or `xml:id` anywhere in the
   document are rejected (`Saml2Error::DuplicateId`).
 - **Namespace well-formedness:** a prefix bound to an empty namespace (`xmlns:p=""`, XML 1.1 only) is
-  rejected, so every XML stack reads the same element names.
+  rejected, so every XML stack reads the same element names. A prefixed attribute named `xmlns`
+  (`p:xmlns="..."`) is rejected too.
 - **Comment-splitting defense:** XML comments, processing instructions or child elements inside
   `<saml:NameID>`, `<saml:AttributeValue>`, `<saml:Issuer>`, `<saml:Audience>`, `<ds:DigestValue>`,
   `<ds:SignatureValue>` and the other identity-bearing text values are rejected

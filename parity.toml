@@ -100,7 +100,7 @@ id = "xsw-and-comment-splitting-defense"
 upstream = "OneLogin\\Saml2\\Response XML Signature Wrapping, duplicate ID, and comment-splitting checks"
 status = "diverged"
 core = true
-reason = "Security hardening: Rust rejects all DTD/entity declarations, non-XML-decl processing instructions, duplicate IDs anywhere in the document, prefixes bound to an empty namespace, nesting deeper than 64 levels, XML comments inside `<NameID>`, `<AttributeValue>`, `<Issuer>` and `<Audience>`, any `<Assertion>` outside the single direct child of `<Response>`, and extracts all claims solely from the verified `<Assertion>` subtree."
+reason = "Security hardening: Rust rejects all DTD/entity declarations, non-XML-decl processing instructions, duplicate IDs anywhere in the document, prefixes bound to an empty namespace, prefixed attributes named `xmlns`, nesting deeper than 64 levels, XML comments inside `<NameID>`, `<AttributeValue>`, `<Issuer>` and `<Audience>`, any `<Assertion>` outside the single direct child of `<Response>`, and extracts all claims solely from the verified `<Assertion>` subtree."
 tests = [
   "crates/core/tests/hardening.rs::deep_nesting_is_rejected_before_tree_building",
   "crates/core/tests/hardening.rs::quadratic_namespace_inheritance_is_rejected",
@@ -249,7 +249,7 @@ id = "laravel-service-provider-config-and-routes"
 upstream = "Slides\\Saml2\\ServiceProvider, config/saml2.php, multi-tenant Eloquent Tenant model, Artisan commands, and built-in routes"
 status = "diverged"
 core = false
-reason = "Native Laravel for Rust 0.5 integration: registers `Saml2Config` (`#[derive(Section)]` with `Zeroizing<String>` private key), `Saml2Client`, `Saml2Auth`, and `Saml2Service` via `Saml2ServiceProvider`. Applications bind their own HTTP routes and store `InResponseTo` / assertion replay state in their session or cache store rather than shipping Eloquent tenant migrations or global PHP superglobals (`$_POST`/`$_GET`/`$_SERVER`)."
+reason = "Native Laravel for Rust 0.7 integration: registers `Saml2Config` (`#[derive(Section)]` with `Zeroizing<String>` private key), `Saml2Client`, `Saml2Auth`, and `Saml2Service` via `Saml2ServiceProvider`. Applications bind their own HTTP routes and store `InResponseTo` / assertion replay state in their session or cache store rather than shipping Eloquent tenant migrations or global PHP superglobals (`$_POST`/`$_GET`/`$_SERVER`)."
 tests = [
   "crates/laravel-rust-saml2/tests/adapter.rs::saml2_config_loads_laravel_and_bookstack_env_vars_and_redacts_private_key",
   "crates/laravel-rust-saml2/tests/adapter.rs::service_provider_discovers_config_and_auth_and_service_verify_php_response",

@@ -16,6 +16,8 @@ use crate::error::{Result, Saml2Error};
 /// - Rejects element nesting deeper than [`MAX_XML_DEPTH`] and documents whose namespace
 ///   declarations would make the tree builder copy more than [`MAX_XML_NAMESPACE_COPIES`]
 ///   in-scope bindings, before any tree is built (stack and quadratic-memory exhaustion defense).
+/// - Rejects a prefixed attribute named `xmlns` (`p:xmlns="..."`), which the tree builder would
+///   read as a default namespace declaration.
 /// - Caps the tree at [`DEFAULT_MAX_XML_NODES`] nodes.
 /// - Unconditionally rejects non-XML-declaration processing instructions (`<?...?>`).
 /// - Unconditionally rejects duplicate `ID` (and `Id`/`id`/`xml:id`) attribute values across the
@@ -291,6 +293,7 @@ fn prescan_structure(xml: &[u8]) -> Result<()> {
         let mut quote: Option<u8> = None;
         let mut declared = 0usize;
         let mut prev_ws = false;
+        let mut in_attributes = false;
         let mut self_closing = false;
         while j < len {
             let b = xml[j];
@@ -311,10 +314,20 @@ fn prescan_structure(xml: &[u8]) -> Result<()> {
                         if matches!(after, Some(b':' | b'=' | b' ' | b'\t' | b'\r' | b'\n')) {
                             declared += 1;
                         }
+                    } else if in_attributes && xml[j..].starts_with(b":xmlns") {
+                        // `p:xmlns="..."` is an attribute in the namespace of `p`, but `roxmltree`
+                        // reads it as a default namespace declaration. No SAML document needs it.
+                        let after = xml.get(j + 6).copied();
+                        if matches!(after, Some(b'=' | b' ' | b'\t' | b'\r' | b'\n')) {
+                            return Err(Saml2Error::InvalidXml(
+                                "an attribute named `xmlns` must not have a prefix".to_owned(),
+                            ));
+                        }
                     }
                 }
             }
             prev_ws = quote.is_none() && matches!(b, b' ' | b'\t' | b'\r' | b'\n');
+            in_attributes |= prev_ws;
             j += 1;
         }
 

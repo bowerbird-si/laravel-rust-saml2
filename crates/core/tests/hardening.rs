@@ -274,6 +274,34 @@ fn empty_prefix_bindings_are_rejected() {
 }
 
 #[test]
+fn a_prefixed_attribute_named_xmlns_is_rejected() {
+    // An attribute in the namespace of `p`; roxmltree reads it as `xmlns="..."`.
+    for xml in [
+        "<r xmlns:p=\"urn:p\" p:xmlns=\"urn:d\"/>",
+        "<r xmlns:p=\"urn:p\"><c p:xmlns=\"urn:d\"/></r>",
+        "<r xmlns:p=\"urn:p\"><c a=\"1\"\n\tp:xmlns = 'urn:d'>x</c></r>",
+        "<p:r xmlns:p=\"urn:p\" xmlns=\"urn:o\" p:xmlns=\"urn:d\"/>",
+        "<r xmlns:xmlns=\"urn:d\"/>",
+    ] {
+        assert!(
+            matches!(parse_strict_xml_default(xml), Err(Saml2Error::InvalidXml(_))),
+            "{xml}"
+        );
+    }
+
+    // The same characters elsewhere are ordinary content.
+    for xml in [
+        "<r xmlns:p=\"urn:p\" a=\" p:xmlns='urn:d' \">p:xmlns=\"urn:d\"</r>",
+        "<r xmlns:p=\"urn:p\"><!-- <c p:xmlns=\"urn:d\"/> --><![CDATA[<c p:xmlns=\"urn:d\"/>]]></r>",
+        "<p:xmlns xmlns:p=\"urn:p\" a=\"1\"></p:xmlns>",
+        "<p:xmlns xmlns:p=\"urn:p\" ></p:xmlns >",
+        "<r xmlns:p=\"urn:p\" p:xmlnsx=\"1\" p:x=\"2\"/>",
+    ] {
+        assert!(parse_strict_xml_default(xml).is_ok(), "{xml}");
+    }
+}
+
+#[test]
 fn duplicate_ids_across_id_attribute_spellings_are_rejected() {
     for xml in [
         "<r ID=\"x\"><c ID=\"x\"/></r>",
